@@ -4,3 +4,5 @@ test_meme_*
 __pycache__/
 *.pyc
 .plan/
+debug_*
+test_output*

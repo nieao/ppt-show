@@ -829,7 +829,7 @@ function nextOutline() { if (outlineIndex < outlineItems.length - 1) { outlineIn
 async function pregenMemeForTitle() {
   const title = outlineItems[outlineIndex];
   if (!title || !comfyuiAvailable) return;
-  if (memeItems.some(m => m.title === title && (m.status === 'done' || m.status === 'polling' || m.status === 'generating'))) return;
+  if (memeItems.some(m => m.title === title && m.status !== 'error')) return;
   triggerMemeGeneration(title, '', title, -1);
 }
 
@@ -1440,8 +1440,6 @@ async function genAI(transcript, contextText) {
     titleContents[curLabel] = [generatedText];
   }
 
-  // 触发梗图生成（后台异步，不阻塞 UI）
-  triggerMemeGeneration(transcript, generatedText, curLabel || '演讲片段', idx);
 }
 
 // 后台调用 /summarize 自动生成标题
@@ -1810,15 +1808,7 @@ async function triggerMemeGeneration(transcript, content, title, cardIdx) {
   const item = { quote: '', prompt: '', imageUrl: '', transcript, title, cardIdx, status: 'extracting' };
   memeItems.push(item);
 
-  // 在 AI 卡片内添加梗图占位
-  const cardBody = document.getElementById(`ab${cardIdx}`);
-  if (cardBody) {
-    const wrap = document.createElement('div');
-    wrap.className = 'meme-thumb-wrap';
-    wrap.id = `meme-wrap-${memeIdx}`;
-    wrap.innerHTML = `<span class="meme-loading" id="meme-status-${memeIdx}">提取金句中...</span>`;
-    cardBody.parentElement.appendChild(wrap);
-  }
+  console.log(`[梗图] #${memeIdx} 开始: ${title}`);
 
   // 第1步：提取金句 + 图片描述
   try {
@@ -1884,20 +1874,7 @@ function updateMemeStatus(idx, text) {
 
 function showMemeThumbnail(idx) {
   const item = memeItems[idx];
-  const wrap = document.getElementById(`meme-wrap-${idx}`);
-  if (!wrap) return;
-  wrap.innerHTML = `
-    <img class="meme-thumb" id="meme-img-${idx}" src="${item.imageUrl}"
-         onclick="openSlideshow(${idx})" alt="梗图" />
-    <span class="meme-quote" id="meme-q-${idx}">${item.quote}</span>
-  `;
-  setTimeout(() => {
-    const img = document.getElementById(`meme-img-${idx}`);
-    if (img) img.classList.add('loaded');
-    const q = document.getElementById(`meme-q-${idx}`);
-    if (q) q.classList.add('show');
-  }, 100);
-  // 更新左侧梗图
+  // 只更新右侧大图区
   updateLeftMeme(item);
 }
 
