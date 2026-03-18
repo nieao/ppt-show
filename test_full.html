@@ -22,12 +22,11 @@
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
+  html, body { overflow: hidden; height: 100%; margin: 0; }
   body {
     font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
     background: var(--black);
     color: var(--dark);
-    height: 100vh;
-    overflow: hidden;
   }
 
   /* ===== PPT 幻灯片 ===== */
@@ -36,6 +35,11 @@
     height: 100vh;
     display: grid;
     grid-template-columns: 2fr 1fr;
+    overflow: hidden;
+    transition: grid-template-columns 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .slide.right-expanded {
+    grid-template-columns: 1fr 2fr;
   }
 
   /* === 左侧：大纲展示区 === */
@@ -77,7 +81,7 @@
     opacity: 0.2;
     line-height: 1;
     margin-bottom: 8px;
-    transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.6s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.5s;
   }
 
   /* 大纲标题（大字） */
@@ -89,32 +93,35 @@
     line-height: 1.4;
     color: var(--white);
     max-width: 90%;
-    transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.6s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.5s;
   }
 
-  /* 梗图（右侧金句上方） */
+  /* 右栏放大时，左侧内容缩小适配 */
+  .right-expanded .outline-num { font-size: 2.4rem; }
+  .right-expanded .outline-title { font-size: 1.4rem; }
+  .right-expanded .left-meme img { width: 70px; height: 70px; }
+  .right-expanded .left-transcript { display: none; }
+  .right-expanded .slide-left { padding: 60px 32px; }
+
+  /* 梗图（左侧标题下方，跟随内容居中） */
   .left-meme {
-    margin-bottom: 24px; text-align: center;
+    margin-top: 16px;
+    text-align: center;
+    flex-shrink: 0;
   }
   .left-meme:empty { display: none; }
   .left-meme img {
-    width: 160px; height: 160px; object-fit: cover;
-    border: 1px solid rgba(200,168,130,0.12);
-    filter: blur(20px) brightness(0.3);
-    opacity: 0;
-    transition: all 1.2s cubic-bezier(0.22,1,0.36,1);
+    width: 100px; height: 100px; object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid rgba(200,168,130,0.15);
+    transition: opacity 0.8s ease;
   }
-  .left-meme img.reveal-1 { opacity: 0.4; filter: blur(12px) brightness(0.5); }
-  .left-meme img.reveal-2 { opacity: 0.7; filter: blur(5px) brightness(0.8); }
-  .left-meme img.reveal-3 { opacity: 1; filter: blur(0) brightness(1); }
-  .left-meme img.fade-out { opacity: 0; filter: blur(20px) brightness(0.3); }
-  .left-meme-quote { display: none; }
 
   /* 左侧转写字幕（渐隐上下滚动） */
   .left-transcript {
     position: absolute;
-    bottom: 70px; left: 56px; right: 56px;
-    height: 100px; overflow: hidden;
+    bottom: 100px; left: 56px; right: 56px;
+    height: 80px; overflow: hidden;
   }
   .left-transcript-inner {
     position: absolute; bottom: 0; left: 0; right: 0;
@@ -176,11 +183,11 @@
     background: currentColor; flex-shrink: 0;
   }
 
-  /* AI 模式切换点 */
+  /* AI 模式切换点 — 垂直排列 */
   .mode-dots {
     position: absolute;
-    bottom: 52px; left: 56px;
-    display: flex; gap: 12px; align-items: center;
+    bottom: 24px; left: 56px;
+    display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
   }
   .mode-dot {
     width: 10px; height: 10px; border-radius: 50%;
@@ -200,16 +207,15 @@
     0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--dot-color); }
     50% { opacity: 0.45; box-shadow: 0 0 2px var(--dot-color); }
   }
-  /* hover 时显示模式名 */
+  /* hover 时显示模式名（右侧弹出） */
   .mode-dot::after {
     content: attr(data-label);
     position: absolute; left: 18px; top: 50%;
-    transform: translateY(-50%);
+    transform: translateY(-50%) translateX(-4px);
     font-family: "Noto Serif SC", serif;
     font-size: 0.5rem; color: var(--dot-color);
     letter-spacing: 0.25em; white-space: nowrap;
     opacity: 0; transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
-    transform: translateY(-50%) translateX(-4px);
     pointer-events: none;
   }
   .mode-dot:hover::after {
@@ -249,6 +255,7 @@
     flex-direction: column;
     position: relative;
     color: rgba(250,250,250,0.85);
+    overflow: hidden;
   }
 
   .slide-right::before {
@@ -278,35 +285,26 @@
   .rec-btn .rdot { width: 10px; height: 10px; border-radius: 50%; background: var(--warm); transition: all 0.2s; }
   .rec-btn.recording .rdot { width: 8px; height: 8px; border-radius: 2px; }
 
-  /* AI 内容区（引言墙风格） */
+  /* AI 内容区 */
   .ai-area {
     flex: 1;
     display: flex;
     flex-direction: column;
-    align-items: center;
     justify-content: center;
-    padding: 40px 24px;
+    padding: 40px 32px;
     scrollbar-width: none;
     overflow-y: auto;
+    min-height: 0;
   }
   .ai-area::-webkit-scrollbar { display: none; }
 
   .ai-card {
     max-width: 560px;
     width: 100%;
-    text-align: center;
+    text-align: left;
     position: relative;
-    padding: 40px 0;
-  }
-
-  /* 上方装饰短线 */
-  .ai-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 50%; transform: translateX(-50%);
-    width: 40px; height: 1px;
-    background: var(--warm);
-    opacity: 0.4;
+    padding: 32px 0 32px 20px;
+    border-left: 2px solid rgba(200,168,130,0.15);
   }
 
   .ai-card-label {
@@ -314,24 +312,24 @@
     letter-spacing: 0.4em;
     color: var(--warm);
     opacity: 0.5;
-    margin-bottom: 32px;
+    margin-bottom: 20px;
     text-transform: uppercase;
   }
 
   .ai-card-body {
     font-family: "Noto Serif SC", Georgia, serif;
-    font-size: 1.3rem;
-    line-height: 1.8;
-    letter-spacing: 0.06em;
-    color: rgba(250,250,250,0.65);
-    text-align: center;
+    font-size: 1.15rem;
+    line-height: 2;
+    letter-spacing: 0.04em;
+    color: rgba(250,250,250,0.85);
+    text-align: left;
     line-break: strict;
   }
 
   .ai-card-meta {
     font-size: 0.6rem;
-    color: rgba(250,250,250,0.15);
-    margin-top: 32px;
+    color: rgba(250,250,250,0.2);
+    margin-top: 24px;
     letter-spacing: 0.15em;
   }
 
@@ -400,6 +398,27 @@
     border-bottom: 1px solid rgba(200,168,130,0.08);
     margin-bottom: 10px; flex-wrap: wrap;
   }
+  .tbm-mode {
+    display: flex; gap: 0;
+    margin-bottom: 10px;
+    border: 1px solid rgba(200,168,130,0.15);
+  }
+  .tbm-mode-btn {
+    flex: 1; padding: 7px 0;
+    font-size: 0.7rem; font-family: inherit;
+    letter-spacing: 0.12em;
+    border: none; background: transparent;
+    color: rgba(250,250,250,0.35); cursor: pointer;
+    transition: all 0.3s;
+  }
+  .tbm-mode-btn.active {
+    background: var(--warm);
+    color: var(--black);
+  }
+  .tbm-mode-btn:hover:not(.active) {
+    color: rgba(250,250,250,0.6);
+    background: rgba(200,168,130,0.08);
+  }
   .tbm-actions {
     display: flex; flex-direction: column; gap: 2px;
   }
@@ -452,6 +471,28 @@
   .dbs { width: 36px; height: 36px; border: 1px solid var(--gray-100); background: transparent; font-size: 1.1rem; color: var(--warm); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; flex-shrink: 0; }
   .dbs:hover { border-color: var(--warm); background: var(--warm-bg); }
   .dh { font-size: 0.72rem; color: var(--gray-500); margin-top: 6px; }
+
+  /* 模式切换开关 */
+  .mode-switch {
+    display: flex; gap: 0; margin-bottom: 16px;
+    border: 1px solid var(--gray-100);
+  }
+  .mode-switch-btn {
+    flex: 1; padding: 10px 16px;
+    font-size: 0.82rem; font-family: inherit;
+    border: none; background: transparent;
+    color: var(--gray-500); cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 0.08em;
+  }
+  .mode-switch-btn.active {
+    background: var(--warm);
+    color: var(--white);
+  }
+  .mode-switch-btn:hover:not(.active) {
+    background: var(--warm-bg);
+    color: var(--dark);
+  }
 
   /* ===== 可编辑标题 ===== */
   .outline-title { cursor: default; position: relative; }
@@ -595,6 +636,187 @@
     letter-spacing: 0.15em;
   }
 
+  /* ===== 难度级别滑条（右侧竖直） ===== */
+  .level-slider {
+    position: fixed;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 95;
+    display: none; /* 仅教师模式显示 */
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    height: 260px;
+    padding: 16px 6px;
+    background: rgba(26,26,26,0.5);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(200,168,130,0.08);
+  }
+  .level-slider.visible { display: flex; }
+  .level-track {
+    width: 4px;
+    height: 100%;
+    background: rgba(200,168,130,0.12);
+    border-radius: 2px;
+    position: relative;
+    cursor: pointer;
+  }
+  .level-fill {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 100%;
+    background: linear-gradient(to top, var(--warm), rgba(200,168,130,0.15));
+    border-radius: 2px;
+    transition: height 0.3s cubic-bezier(0.22,1,0.36,1);
+  }
+  .level-thumb {
+    position: absolute;
+    left: 50%; transform: translateX(-50%);
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--warm);
+    box-shadow: 0 0 10px rgba(200,168,130,0.5);
+    cursor: grab;
+    transition: all 0.3s cubic-bezier(0.22,1,0.36,1);
+    border: 2px solid rgba(250,250,250,0.3);
+  }
+  .level-thumb:hover {
+    transform: translateX(-50%) scale(1.3);
+    box-shadow: 0 0 18px rgba(200,168,130,0.7);
+  }
+  .level-thumb:active { cursor: grabbing; }
+  /* 7个刻度点 */
+  .level-tick {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(200,168,130,0.15);
+    transition: all 0.3s;
+  }
+  .level-tick.active { background: var(--warm); transform: translateX(-50%) scale(1.3); }
+
+  /* ===== 知识拓扑图 ===== */
+  .topo-area {
+    flex-shrink: 0;
+    height: 0;
+    overflow: hidden;
+    position: relative;
+    border-bottom: 1px solid rgba(200,168,130,0.08);
+    transition: height 0.5s cubic-bezier(0.22,1,0.36,1);
+  }
+  .topo-area.visible { height: 48%; cursor: pointer; }
+  .topo-expand-hint {
+    position: absolute; top: 8px; right: 12px;
+    font-size: 0.7rem; color: rgba(200,168,130,0.25);
+    z-index: 5; pointer-events: none;
+    transition: color 0.3s;
+  }
+  .topo-area:hover .topo-expand-hint { color: rgba(200,168,130,0.6); }
+  .topo-canvas {
+    width: 100%; height: 100%;
+    position: relative;
+  }
+  .topo-node {
+    position: absolute;
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    color: rgba(250,250,250,0.5);
+    border: 1px solid rgba(200,168,130,0.15);
+    background: rgba(26,26,26,0.6);
+    cursor: default;
+    transition: opacity 0.8s cubic-bezier(0.22,1,0.36,1),
+                filter 0.6s cubic-bezier(0.22,1,0.36,1),
+                color 0.5s cubic-bezier(0.22,1,0.36,1),
+                border-color 0.5s cubic-bezier(0.22,1,0.36,1),
+                background 0.5s cubic-bezier(0.22,1,0.36,1),
+                box-shadow 0.5s cubic-bezier(0.22,1,0.36,1),
+                transform 0.5s cubic-bezier(0.22,1,0.36,1);
+    white-space: nowrap;
+    z-index: 2;
+    /* 马赛克渐显：初始透明 */
+    opacity: 0;
+  }
+  .topo-node.mosaic-in {
+    opacity: 1;
+  }
+  /* 存在高亮节点时，非高亮节点模糊退后 */
+  .topo-canvas.has-highlight .topo-node:not(.highlight) {
+    filter: blur(1.5px);
+    opacity: 0.35;
+  }
+  .topo-canvas.has-highlight .topo-node.visited:not(.highlight) {
+    filter: blur(0.8px);
+    opacity: 0.5;
+  }
+  .topo-node.highlight {
+    color: var(--warm);
+    border-color: var(--warm);
+    background: rgba(200,168,130,0.1);
+    transform: translate(-50%,-50%) scale(1.15);
+    animation: topoBreath 2s ease-in-out infinite;
+    z-index: 10;
+    box-shadow: 0 0 16px rgba(200,168,130,0.25);
+    filter: none;
+    opacity: 1;
+  }
+  @keyframes topoBreath {
+    0%, 100% { box-shadow: 0 0 8px rgba(200,168,130,0.2); }
+    50% { box-shadow: 0 0 24px rgba(200,168,130,0.45); }
+  }
+  .topo-node.visited {
+    color: rgba(250,250,250,0.7);
+    border-color: rgba(200,168,130,0.3);
+  }
+  /* 非高亮连线也模糊 */
+  .topo-canvas.has-highlight .topo-edge:not(.highlight) {
+    opacity: 0.15;
+  }
+  .topo-canvas.has-highlight .topo-edge-label {
+    opacity: 0.1;
+  }
+
+  /* SVG 连线马赛克渐显 */
+  .topo-edge {
+    transition: opacity 0.8s cubic-bezier(0.22,1,0.36,1),
+                stroke 0.5s, stroke-width 0.5s;
+  }
+  .topo-edge-label {
+    transition: opacity 0.8s cubic-bezier(0.22,1,0.36,1);
+  }
+  .topo-empty {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; color: rgba(250,250,250,0.15);
+    font-size: 0.78rem; font-style: italic; letter-spacing: 0.1em;
+  }
+  .topo-loading {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; gap: 6px;
+  }
+  /* SVG 连线 */
+  .topo-svg {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none; z-index: 1;
+  }
+  .topo-edge {
+    stroke: rgba(200,168,130,0.12);
+    stroke-width: 1;
+    fill: none;
+    opacity: 0;
+  }
+  .topo-edge.mosaic-in { opacity: 1; }
+  .topo-edge.highlight {
+    stroke: rgba(200,168,130,0.4);
+    stroke-width: 1.5;
+  }
+  .topo-edge-label {
+    font-size: 0.55rem;
+    fill: rgba(200,168,130,0.25);
+    text-anchor: middle;
+    opacity: 0;
+  }
+  .topo-edge-label.mosaic-in { opacity: 1; }
+
   /* ===== 幻灯片播放 ===== */
   .slideshow-modal {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
@@ -662,6 +884,7 @@
   <div class="slide-left">
     <div class="outline-num" id="outlineNum">01</div>
     <div class="outline-title" id="outlineTitle">准备开始</div>
+    <div class="left-meme" id="leftMeme"></div>
 
     <!-- 大纲缩略列表 -->
     <div class="outline-toc" id="outlineToc">
@@ -700,11 +923,25 @@
 
   <!-- 右侧：AI 内容 -->
   <div class="slide-right">
+    <!-- 知识拓扑图（教师模式） -->
+    <div class="topo-area" id="topoArea" onclick="toggleRightExpand(event)">
+      <div class="topo-expand-hint" id="topoExpandHint">⇔</div>
+      <div class="topo-canvas" id="topoCanvas">
+        <div class="topo-empty" id="topoEmpty">开始教学后生成知识拓扑图</div>
+      </div>
+    </div>
     <!-- AI 内容 -->
     <div class="ai-area" id="aiArea">
-      <div class="left-meme" id="leftMeme"></div>
       <div class="ai-empty" id="aiEmpty">等待演讲开始</div>
     </div>
+  </div>
+</div>
+
+<!-- 难度级别滑条（右侧竖直，教师模式可见） -->
+<div class="level-slider" id="levelSlider">
+  <div class="level-track" id="levelTrack">
+    <div class="level-fill" id="levelFill" style="height:50%"></div>
+    <div class="level-thumb" id="levelThumb" style="bottom:50%"></div>
   </div>
 </div>
 
@@ -723,11 +960,20 @@
       <span class="tb-i"><span class="tb-d" id="stbDot"></span>备选</span>
       <span class="tb-i"><span class="tb-d" id="comfyDot"></span>ComfyUI</span>
     </div>
+    <div class="tbm-mode" id="tbmMode">
+      <button class="tbm-mode-btn active" data-smode="speech" onclick="setSystemMode('speech');updateTbmMode()">演讲</button>
+      <button class="tbm-mode-btn" data-smode="teacher" onclick="setSystemMode('teacher');updateTbmMode()">教师</button>
+    </div>
+    <div class="tbm-mode" id="tbmProvider">
+      <button class="tbm-mode-btn active" data-prov="cloud" onclick="setProvider('cloud')">云端</button>
+      <button class="tbm-mode-btn" data-prov="local" onclick="setProvider('local')">本地</button>
+    </div>
     <div class="tbm-actions">
+      <button class="tb-b" id="expandBtn" onclick="toggleRightExpand();toggleToolbarMenu()">放大右栏</button>
       <button class="tb-b" onclick="openGallery();toggleToolbarMenu()">梗图墙</button>
       <button class="tb-b" onclick="exportHTML();toggleToolbarMenu()">导出HTML</button>
       <button class="tb-b" onclick="exportMD();toggleToolbarMenu()">导出MD</button>
-      <button class="tb-b" id="providerBtn" onclick="toggleProvider()">☁ 云端</button>
+      <button class="tb-b" id="demoBtn" onclick="startDemo();toggleToolbarMenu()">演示</button>
       <button class="tb-b" onclick="openDrawer();toggleToolbarMenu()">演讲设置</button>
     </div>
   </div>
@@ -741,6 +987,14 @@
     <div class="drw-x" onclick="closeDrawer()">&times;</div>
   </div>
   <div class="drw-b">
+    <div class="drw-s">
+      <div class="drw-l">系统模式</div>
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-switch-btn active" data-smode="speech" onclick="setSystemMode('speech')">演讲模式</button>
+        <button class="mode-switch-btn" data-smode="teacher" onclick="setSystemMode('teacher')">教师模式</button>
+      </div>
+      <div class="dh">演讲模式：金句/举例/解释/汇总 &nbsp;|&nbsp; 教师模式：范例/金句/讲稿/测验 + 知识拓扑图</div>
+    </div>
     <div class="drw-s">
       <div class="drw-l">演讲提纲</div>
       <ul class="ol-list" id="olList"></ul>
@@ -865,15 +1119,25 @@ function renderOutline() {
   const idx = Math.max(0, Math.min(outlineIndex, outlineItems.length - 1));
   outlineIndex = idx;
   num.textContent = String(idx + 1).padStart(2, '0');
-  titleEl.textContent = outlineItems[idx];
+  // 支持 "主标题 — 副标题" 格式
+  const rawTitle = outlineItems[idx];
+  const dashIdx = rawTitle.indexOf(' — ');
+  if (dashIdx > 0) {
+    const main = rawTitle.substring(0, dashIdx);
+    const sub = rawTitle.substring(dashIdx + 3);
+    titleEl.innerHTML = `${main}<br><span style="font-size:0.85rem;color:rgba(250,250,250,0.35);font-weight:300;letter-spacing:0.06em;display:block;margin-top:8px">${sub}</span>`;
+  } else {
+    titleEl.textContent = rawTitle;
+  }
   info.textContent = `${idx + 1} / ${outlineItems.length}`;
 
   toc.innerHTML = '<div class="toc-label">OUTLINE</div>' +
-    outlineItems.map((t, i) =>
-      `<div class="toc-item ${i === idx ? 'active' : ''}" onclick="goOutline(${i})">
-        <span class="toc-dot"></span>${t}${autoTitles.has(t) ? '<span class="auto-tag">AUTO</span>' : ''}
-      </div>`
-    ).join('');
+    outlineItems.map((t, i) => {
+      const tocTitle = t.indexOf(' — ') > 0 ? t.substring(0, t.indexOf(' — ')) : t;
+      return `<div class="toc-item ${i === idx ? 'active' : ''}" onclick="goOutline(${i})">
+        <span class="toc-dot"></span>${tocTitle}${autoTitles.has(t) ? '<span class="auto-tag">AUTO</span>' : ''}
+      </div>`;
+    }).join('');
 }
 
 // 双击左侧大标题进入编辑模式
@@ -915,25 +1179,73 @@ function goOutline(i) { outlineIndex = i; renderOutline(); pregenStandby(); upda
 function prevOutline() { if (outlineIndex > 0) { outlineIndex--; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); } }
 function nextOutline() { if (outlineIndex < outlineItems.length - 1) { outlineIndex++; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); } }
 
-// 切换大纲时提前生成梗图
+// 切换大纲时提前生成梗图（快速模式）
 async function pregenMemeForTitle() {
   const title = outlineItems[outlineIndex];
   if (!title || !comfyuiAvailable) return;
   if (memeItems.some(m => m.title === title && m.status !== 'error')) return;
-  triggerMemeGeneration(title, '', title, -1);
+  const mainTitle = title.indexOf(' — ') > 0 ? title.substring(0, title.indexOf(' — ')) : title;
+  const quickPrompt = `white line art on pure black background, minimalist illustration about "${mainTitle}", simple metaphor scene, white strokes only, no text no letters`;
+  triggerMemeQuick(quickPrompt, title);
 }
 
-// 第一张梗图：根据全部大纲内容生成
+// 第一张梗图：跳过金句提取，直接用标题快速生成
 function genFirstMeme() {
   if (!comfyuiAvailable || outlineItems.length === 0) return;
-  if (memeItems.length > 0) return; // 已经有了
-  const allTitles = outlineItems.join('，');
-  triggerMemeGeneration(allTitles, '', outlineItems[0], -1);
+  if (memeItems.length > 0) return;
+  const title = outlineItems[0];
+  // 直接构造英文 prompt，跳过 LLM 调用
+  const mainTitle = title.indexOf(' — ') > 0 ? title.substring(0, title.indexOf(' — ')) : title;
+  const quickPrompt = `white line art on pure black background, minimalist illustration about "${mainTitle}", simple metaphor scene, white strokes only, no text no letters`;
+  triggerMemeQuick(quickPrompt, title);
+}
+
+// 快速梗图生成（跳过金句提取，直接提交 ComfyUI）
+async function triggerMemeQuick(prompt, title) {
+  if (!comfyuiAvailable) return;
+  const memeIdx = memeItems.length;
+  const item = { quote: '', prompt, imageUrl: '', transcript: '', title, cardIdx: -1, status: 'generating' };
+  memeItems.push(item);
+  console.log(`[梗图-快速] #${memeIdx} 直接生成: ${title}`);
+  try {
+    const imgRes = await fetch(`${LLM_URL}/gen_image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+    });
+    const imgData = await imgRes.json();
+    if (imgData.error) { item.status = 'error'; return; }
+    const promptId = imgData.prompt_id;
+    item.status = 'polling';
+    for (let i = 0; i < 120; i++) {
+      await sleep(1000);
+      try {
+        const statusRes = await fetch(`${LLM_URL}/gen_image_status/${promptId}`);
+        const statusData = await statusRes.json();
+        if (statusData.status === 'done') {
+          item.imageUrl = `${LLM_URL}${statusData.image_url}`;
+          item.status = 'done';
+          showMemeThumbnail(memeIdx);
+          console.log(`[梗图-快速] 完成: ${item.imageUrl}`);
+          return;
+        } else if (statusData.status === 'error') {
+          item.status = 'error';
+          return;
+        }
+      } catch {}
+    }
+  } catch (e) {
+    console.error('[梗图-快速] 异常:', e);
+    item.status = 'error';
+  }
 }
 
 // 键盘翻页
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
+    e.preventDefault();
+  }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prevOutline();
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextOutline();
 });
@@ -1420,116 +1732,9 @@ function showStandby(body, meta, text, label) {
 const SC = '零一二三四五六七八九十百千万亿天地人和的是在不了有大这主中上为们到说时要就出会也你对生能而子那得于着下自之年过发后作里用道行所然家种事成方多经么去法学如都同现当没动面起看';
 const FALLBACK_TIMEOUT = 3000;
 
+// genAI 在后面由系统模式切换逻辑重新定义
 async function genAI(transcript, contextText) {
-  generateCount++;
-  const idx = generateCount;
-  const empty = document.getElementById('aiEmpty');
-  if (empty) empty.remove();
-
-  const area = document.getElementById('aiArea');
-  const card = document.createElement('div');
-  card.className = 'ai-card';
-  const label = outlineItems[outlineIndex] || '';
-  card.innerHTML = `
-    <div class="ai-card-body" id="ab${idx}"></div>
-    <div class="ai-card-meta" id="am${idx}"></div>
-  `;
-  // 清空旧金句卡片（不动梗图）
-  area.querySelectorAll('.ai-card').forEach(c => c.remove());
-  area.appendChild(card);
-
-  const body = document.getElementById(`ab${idx}`);
-  const meta = document.getElementById(`am${idx}`);
-  const t0 = Date.now();
-  _mcCount = 0; // 重置渐显计数器
-  let cc = 0, gotContent = false, usedFallback = false;
-  let generatedText = '';  // 收集生成的完整文本
-
-  const fallbackTimer = setTimeout(() => {
-    if (!gotContent && !usedFallback && standbyCache[label]) {
-      usedFallback = true;
-      console.log(`[降级] 实时超时，切换备选: ${label}`);
-      showStandby(body, meta, standbyCache[label], label);
-    }
-  }, FALLBACK_TIMEOUT);
-
-  const fullTranscript = contextText
-    ? `[前文] ${contextText}\n[当前] ${transcript}`
-    : transcript;
-
-  try {
-    const controller = new AbortController();
-    const res = await fetch(`${LLM_URL}/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: label,
-        transcript: fullTranscript,
-        knowledge: document.getElementById('knowledgeArea').value,
-        tone: currentTone,
-        provider: currentProvider,
-      }),
-      signal: controller.signal,
-    });
-
-    if (usedFallback) { controller.abort(); return; }
-
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    while (true) {
-      if (usedFallback) { reader.cancel(); break; }
-      const { done, value } = await reader.read();
-      if (done) break;
-      for (const line of dec.decode(value).split('\n')) {
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const d = JSON.parse(line.slice(6));
-          if (d.text && !usedFallback) {
-            if (!gotContent) { gotContent = true; clearTimeout(fallbackTimer); }
-            generatedText += d.text;
-            for (const ch of d.text) mcA(body, ch, cc++);
-            area.scrollTop = area.scrollHeight;
-          }
-          if (d.done && !usedFallback) {
-            meta.textContent = `${((Date.now()-t0)/1000).toFixed(1)}s / ${cc} 字`;
-          }
-        } catch {}
-      }
-    }
-  } catch (e) {
-    clearTimeout(fallbackTimer);
-    if (!usedFallback) {
-      if (standbyCache[label]) {
-        usedFallback = true;
-        showStandby(body, meta, standbyCache[label], label);
-      } else {
-        body.textContent = '生成失败';
-        meta.textContent = '';
-      }
-    }
-  }
-
-  // ===== 内容生成完成后：记录内容 + 自动生成标题 =====
-  const curLabel = outlineItems[outlineIndex] || '';
-
-  // 记录转写和 AI 内容（用于导出）
-  if (curLabel) {
-    if (!titleTranscripts[curLabel]) titleTranscripts[curLabel] = [];
-    titleTranscripts[curLabel].push(transcript);
-    if (!titleContents[curLabel]) titleContents[curLabel] = [];
-    titleContents[curLabel].push(generatedText || (usedFallback ? standbyCache[curLabel] : ''));
-  }
-
-  // 无标题时自动生成（后台调用 /summarize）
-  if (!curLabel && transcript.length >= 10) {
-    autoGenerateTitle(transcript, generatedText, idx);
-  }
-  // 有标题但是第一次生成内容，也追记录
-  if (curLabel && !titleTranscripts[curLabel]) {
-    titleTranscripts[curLabel] = [transcript];
-    titleContents[curLabel] = [generatedText];
-  }
-
+  // 此函数会在脚本末尾被覆盖，此处为初始占位
 }
 
 // 后台调用 /summarize 自动生成标题
@@ -1610,6 +1815,8 @@ function saveSchema() {
     knowledge: document.getElementById('knowledgeArea').value,
     titleTranscripts: { ...titleTranscripts },
     titleContents: { ...titleContents },
+    systemMode: currentSystemMode,
+    level: currentLevel,
     savedAt: new Date().toISOString(),
   };
   saveSchemas(schemas);
@@ -1629,6 +1836,8 @@ function loadSchema(name) {
   if (s.knowledge) document.getElementById('knowledgeArea').value = s.knowledge;
   if (s.titleTranscripts) Object.assign(titleTranscripts, s.titleTranscripts);
   if (s.titleContents) Object.assign(titleContents, s.titleContents);
+  if (s.systemMode) setSystemMode(s.systemMode);
+  if (s.level) { currentLevel = s.level; }
   outlineIndex = outlineItems.length > 0 ? 0 : -1;
   savePJ(); renderOutline(); renderDrw(); renderSchemaList();
   console.log(`[方案] 已加载: ${name}`);
@@ -1964,23 +2173,35 @@ function updateMemeStatus(idx, text) {
 
 function showMemeThumbnail(idx) {
   const item = memeItems[idx];
-  if (!item || !item.imageUrl) return;
+  if (!item || !item.imageUrl) { console.warn('[梗图] 无效:', idx, item); return; }
   const el = document.getElementById('leftMeme');
-  if (!el) return;
+  if (!el) { console.warn('[梗图] leftMeme 元素不存在'); return; }
   console.log('[梗图] 显示图片:', item.imageUrl);
-  // 直接设置图片
-  el.innerHTML = `<img src="${item.imageUrl}" alt="" style="opacity:0;filter:blur(20px);transition:all 1.2s" />`;
-  const img = el.querySelector('img');
-  // 渐显
-  setTimeout(() => { img.style.opacity = '0.4'; img.style.filter = 'blur(8px)'; }, 100);
-  setTimeout(() => { img.style.opacity = '0.8'; img.style.filter = 'blur(2px)'; }, 600);
-  setTimeout(() => { img.style.opacity = '1'; img.style.filter = 'none'; }, 1100);
+  const img = new Image();
+  img.style.opacity = '0';
+  img.onload = function() {
+    console.log('[梗图] 图片加载成功，显示');
+    img.style.opacity = '1';
+  };
+  img.onerror = function() {
+    console.error('[梗图] 图片加载失败:', item.imageUrl);
+    // 失败时也显示，方便调试
+    img.style.opacity = '1';
+    img.style.border = '2px solid red';
+  };
+  img.src = item.imageUrl;
+  el.innerHTML = '';
+  el.appendChild(img);
 }
 
 function updateLeftMemeForOutline() {
   const title = outlineItems[outlineIndex] || '';
   const match = [...memeItems].reverse().find(m => m.title === title && m.status === 'done');
-  if (match) showMemeThumbnail(memeItems.indexOf(match));
+  if (match) {
+    showMemeThumbnail(memeItems.indexOf(match));
+  } else {
+    // 当前页没有梗图，保留上一张（不清空）
+  }
 }
 
 // ===== 梗图墙 Gallery =====
@@ -2098,31 +2319,25 @@ function setTone(tone) {
   console.log(`[风格] 切换: ${tone}`);
 }
 
-function toggleProvider() {
-  const btn = document.getElementById('providerBtn');
-  if (currentProvider === 'local') {
-    currentProvider = 'cloud';
-    btn.innerHTML = '☁ 云端';
-    btn.style.borderColor = '#7eb8da';
-    btn.style.color = '#7eb8da';
-  } else {
-    currentProvider = 'local';
-    btn.innerHTML = '⌂ 本地';
-    btn.style.borderColor = '';
-    btn.style.color = '';
-  }
+function setProvider(prov) {
+  currentProvider = prov;
+  document.querySelectorAll('#tbmProvider .tbm-mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.prov === prov);
+  });
   console.log(`[服务] 切换: ${currentProvider}`);
 }
+// 兼容旧调用
+function toggleProvider() { setProvider(currentProvider === 'cloud' ? 'local' : 'cloud'); }
 
 // ===== 自动演示模式 =====
 // URL 加 ?demo 参数自动启动演示
 const DEMO_OUTLINE = [
-  'OpenClaw 个人AI代理',
-  'SOUL.md 人格定义',
-  '记忆系统与向量检索',
-  'AI安全与能力沙箱',
-  '多渠道集成',
-  '模型选择策略',
+  'OpenClaw 个人AI代理 — 本地优先的开源AI助手平台',
+  'SOUL.md 人格定义 — 用自然语言定义AI性格',
+  '记忆系统与向量检索 — sqlite-vec 语义记忆引擎',
+  'AI安全与能力沙箱 — 授权边界与防越权设计',
+  '多渠道集成 — Telegram/微信/Web 全覆盖',
+  '模型选择策略 — Claude/GPT/本地模型灵活切换',
 ];
 
 const DEMO_KNOWLEDGE = `OpenClaw 是一个开源的个人AI代理平台，核心理念是"本地优先"。
@@ -2224,7 +2439,11 @@ const DEMO_TRANSCRIPTS = [
 ];
 
 async function runDemo() {
-  console.log('[演示] 启动自动演示模式');
+  console.log('[演示] 启动演讲模式演示');
+
+  // 确保在演讲模式
+  if (currentSystemMode !== 'speech') setSystemMode('speech');
+  await sleep(500);
 
   // 1. 填充大纲
   outlineItems = [...DEMO_OUTLINE];
@@ -2245,9 +2464,10 @@ async function runDemo() {
     renderOutline();
     updateLeftMemeForOutline();
 
-    // 切换当前节的风格
+    // 切换当前节的风格（通过 mode 映射）
     const tone = DEMO_TONES[section] || 'easy';
-    setTone(tone);
+    const toneToMode = { easy: 'quote', meme: 'example', pro: 'explain', roast: 'summary' };
+    setMode(toneToMode[tone] || 'quote');
     console.log(`[演示] 第 ${section+1} 节: ${DEMO_OUTLINE[section]} (风格: ${tone})`);
 
     // 逐条模拟转写，每 4 句触发一次金句
@@ -2289,26 +2509,208 @@ async function runDemo() {
   }
 }
 
-// URL 带 ?demo 时自动启动
-if (window.location.search.includes('demo')) {
-  setTimeout(runDemo, 2000);
+// ===== 教师模式演示数据 =====
+const TEACHER_DEMO_OUTLINE = [
+  '光合作用 — 光反应与暗反应的协同机制',
+  '细胞呼吸 — 从糖酵解到氧化磷酸化',
+  '能量转化与ATP — 生物界的能量货币循环',
+];
+
+const TEACHER_DEMO_KNOWLEDGE = `光合作用是植物利用光能将二氧化碳和水转化为有机物（葡萄糖）和氧气的过程。
+发生在叶绿体中，包括光反应和暗反应两个阶段。
+光反应在类囊体薄膜上进行水的光解和ATP合成。
+暗反应在叶绿体基质中进行CO2固定和C3还原。
+细胞呼吸是将有机物分解释放能量的过程，与光合作用互为逆过程。
+包括糖酵解（细胞质基质）、柠檬酸循环（线粒体基质）和氧化磷酸化（线粒体内膜）三个阶段。
+ATP是细胞的能量货币，由ADP和无机磷酸结合而成，水解时释放能量。
+光合作用储能，细胞呼吸释能，二者构成生物界的能量循环。`;
+
+// 教师模式四种tone循环
+const TEACHER_DEMO_TONES = ['teach_example', 'teach_quiz', 'teach_script'];
+// 教师模式级别递进
+const TEACHER_DEMO_LEVELS = [3, 4, 5];
+
+const TEACHER_DEMO_TRANSCRIPTS = [
+  [
+    '同学们好 今天我们来学习光合作用',
+    '光合作用是植物非常重要的一个生理过程',
+    '简单来说就是植物利用阳光把二氧化碳和水变成食物',
+    '这个过程发生在叶绿体里面',
+    '叶绿体就像是植物的小厨房',
+    '光合作用分两步 第一步叫光反应',
+    '光反应在类囊体薄膜上进行',
+    '主要做两件事 一个是把水分解',
+    '另一个是合成ATP 储存能量',
+    '第二步叫暗反应 在叶绿体基质中进行',
+    '暗反应负责把二氧化碳固定下来变成有机物',
+  ],
+  [
+    '接下来我们学习细胞呼吸',
+    '细胞呼吸和光合作用刚好是相反的过程',
+    '光合作用是把光能储存到有机物里',
+    '而细胞呼吸是把有机物分解 把能量释放出来',
+    '细胞呼吸分三个阶段',
+    '第一个阶段叫糖酵解 发生在细胞质基质中',
+    '把一个葡萄糖分子分解成两个丙酮酸',
+    '第二个阶段是柠檬酸循环 在线粒体基质中',
+    '进一步分解有机物释放二氧化碳',
+    '第三个阶段是氧化磷酸化 在线粒体内膜上',
+    '这一步产生最多的ATP 是最关键的阶段',
+    '剧烈运动时我们喘气 就是因为需要更多氧气来进行氧化磷酸化',
+  ],
+  [
+    '最后我们来理解ATP和能量转化',
+    'ATP的全名是三磷酸腺苷',
+    '它就像细胞世界的通用货币',
+    '细胞做任何事情都需要花ATP',
+    '比如肌肉收缩 神经传导 物质运输',
+    'ATP怎么来的呢 主要靠细胞呼吸产生',
+    '光合作用也能产生一部分ATP',
+    'ATP用完以后会变成ADP加上一个磷酸',
+    '然后细胞再把ADP和磷酸重新组合成ATP',
+    '这个过程循环往复 永不停歇',
+    '一个成年人一天周转的ATP总量大约等于体重',
+    '所以说光合作用储能 细胞呼吸释能 ATP传递能',
+    '这就是生物界能量流动的基本规律',
+  ],
+];
+
+async function runTeacherDemo() {
+  console.log('[演示] 启动教师模式演示');
+
+  // 确保在教师模式
+  if (currentSystemMode !== 'teacher') setSystemMode('teacher');
+  await sleep(500);
+
+  // 填充大纲
+  outlineItems = [...TEACHER_DEMO_OUTLINE];
+  outlineIndex = 0;
+  renderOutline();
+
+  // 填充知识库
+  document.getElementById('knowledgeArea').value = TEACHER_DEMO_KNOWLEDGE;
+
+  // 生成拓扑图 + 第一张梗图
+  await sleep(1000);
+  genFirstMeme();
+  await generateTopology();
+  await sleep(2000);
+
+  // 逐段教学
+  for (let section = 0; section < TEACHER_DEMO_OUTLINE.length; section++) {
+    outlineIndex = section;
+    renderOutline();
+    updateLeftMemeForOutline();
+    pregenMemeForTitle();
+
+    // 切换教师模式的tone
+    const tone = TEACHER_DEMO_TONES[section] || 'teach_example';
+    const modes = TEACHER_MODES;
+    const found = modes.find(m => m.tone === tone);
+    if (found) setMode(found.mode);
+
+    // 调整级别
+    const level = TEACHER_DEMO_LEVELS[section] || 4;
+    currentLevel = level;
+    const pct = ((level - 1) / 6) * 100;
+    const thumb = document.getElementById('levelThumb');
+    const fill = document.getElementById('levelFill');
+    if (thumb) thumb.style.bottom = pct + '%';
+    if (fill) fill.style.height = pct + '%';
+
+    console.log(`[演示] 第 ${section+1} 课: ${TEACHER_DEMO_OUTLINE[section]} (${tone}, 级别${level})`);
+
+    const lines = TEACHER_DEMO_TRANSCRIPTS[section] || [];
+    const title = TEACHER_DEMO_OUTLINE[section];
+    let batch = [];
+    if (!titleTranscripts[title]) titleTranscripts[title] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      addTLine(lines[i]);
+      batch.push(lines[i]);
+      await sleep(lines[i].length * 180 + 400 + Math.random() * 600);
+
+      if (batch.length >= 5 || i === lines.length - 1) {
+        const batchText = batch.join('');
+        const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
+        titleTranscripts[title].push(batchText);
+        recentTranscripts.push(...batch);
+        if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
+        batch = [];
+        await genAI(batchText, contextText);
+        await sleep(2000);
+      }
+    }
+
+    await sleep(2000);
+    if (section < TEACHER_DEMO_OUTLINE.length - 1) await sleep(1500);
+  }
+
+  console.log('[演示] 教师模式演示完成');
 }
 
-// ===== AI 模式切换 =====
-let currentMode = 'quote'; // quote | example | explain | summary
-// 模式 → tone 映射
+// ===== 统一演示入口 =====
+let demoRunning = false;
+
+function startDemo() {
+  if (demoRunning) {
+    console.log('[演示] 已在运行中');
+    return;
+  }
+  demoRunning = true;
+
+  const run = currentSystemMode === 'teacher' ? runTeacherDemo : runDemo;
+  run().then(() => {
+    demoRunning = false;
+    console.log('[演示] 结束');
+  }).catch(e => {
+    demoRunning = false;
+    console.error('[演示] 异常:', e);
+  });
+}
+
+// URL 带 ?demo 或 ?teacher-demo 时自动启动
+if (window.location.search.includes('teacher-demo')) {
+  setTimeout(() => { setSystemMode('teacher'); setTimeout(startDemo, 500); }, 2000);
+} else if (window.location.search.includes('demo')) {
+  setTimeout(startDemo, 2000);
+}
+
+// ===== AI 模式切换（初始定义，后面由系统模式逻辑覆盖）=====
+let currentMode = 'quote';
 const MODE_TONE_MAP = { quote: 'easy', example: 'meme', explain: 'pro', summary: 'roast' };
 
+// setMode 初始版本，会在后面被动态版本覆盖
 function setMode(mode) {
   currentMode = mode;
-  currentTone = MODE_TONE_MAP[mode] || 'easy';
+  // 动态查找当前模式列表
+  const modes = (typeof currentSystemMode !== 'undefined' && currentSystemMode === 'teacher') ? TEACHER_MODES : SPEECH_MODES;
+  const found = modes ? modes.find(m => m.mode === mode) : null;
+  currentTone = found ? found.tone : (MODE_TONE_MAP[mode] || 'easy');
   document.querySelectorAll('.mode-dot').forEach(dot => {
     dot.classList.toggle('active', dot.dataset.mode === mode);
   });
   console.log(`[模式] 切换: ${mode} (tone: ${currentTone})`);
 }
 
+function updateTbmMode() {
+  // 已在 setSystemMode 中同步，此处仅用于 onclick 链式调用
+}
+
 // ===== 工具栏菜单 =====
+// ===== 右栏放大/还原 =====
+let rightExpanded = false;
+function toggleRightExpand(e) {
+  // 如果点击的是拓扑节点，不触发
+  if (e && e.target.closest('.topo-node')) return;
+  rightExpanded = !rightExpanded;
+  document.querySelector('.slide').classList.toggle('right-expanded', rightExpanded);
+  const btn = document.getElementById('expandBtn');
+  if (btn) btn.textContent = rightExpanded ? '还原右栏' : '放大右栏';
+  const hint = document.getElementById('topoExpandHint');
+  if (hint) hint.textContent = rightExpanded ? '⇔' : '⇔';
+}
+
 function toggleToolbarMenu() {
   const icon = document.getElementById('toolbarIcon');
   const menu = document.getElementById('toolbarMenu');
@@ -2323,6 +2725,423 @@ document.addEventListener('click', (e) => {
     document.getElementById('toolbarMenu').classList.remove('open');
   }
 });
+
+// ===== 系统模式切换（演讲/教师）=====
+let currentSystemMode = 'speech'; // speech | teacher
+let currentLevel = 4; // 难度级别 1-7，默认4（初中）
+
+// 教师模式的四色点配置
+const TEACHER_MODES = [
+  { mode: 'teach_example', label: '范例', color: '#82b8c8', tone: 'teach_example' },
+  { mode: 'teach_quote',   label: '金句', color: '#c8a882', tone: 'teach_quote' },
+  { mode: 'teach_script',  label: '讲稿', color: '#a8c882', tone: 'teach_script' },
+  { mode: 'teach_quiz',    label: '测验', color: '#c882a8', tone: 'teach_quiz' },
+];
+// 演讲模式的原始配置
+const SPEECH_MODES = [
+  { mode: 'quote',   label: '金句', color: '#c8a882', tone: 'easy' },
+  { mode: 'example', label: '举例', color: '#82b8c8', tone: 'meme' },
+  { mode: 'explain', label: '解释', color: '#a8c882', tone: 'pro' },
+  { mode: 'summary', label: '汇总', color: '#c882a8', tone: 'roast' },
+];
+
+function setSystemMode(mode) {
+  currentSystemMode = mode;
+
+  // 更新设置抽屉按钮
+  document.querySelectorAll('.mode-switch-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.smode === mode);
+  });
+  // 更新一级菜单模式按钮
+  document.querySelectorAll('.tbm-mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.smode === mode);
+  });
+
+  // 切换四色点
+  const dotsContainer = document.querySelector('.mode-dots');
+  const modes = mode === 'teacher' ? TEACHER_MODES : SPEECH_MODES;
+  dotsContainer.innerHTML = modes.map((m, i) =>
+    `<button class="mode-dot ${i === 0 ? 'active' : ''}" data-mode="${m.mode}" data-label="${m.label}" style="--dot-color:${m.color}" onclick="setMode('${m.mode}')"></button>`
+  ).join('');
+
+  // 重置当前 tone
+  currentMode = modes[0].mode;
+  currentTone = modes[0].tone;
+
+  // 显示/隐藏难度滑条
+  document.getElementById('levelSlider').classList.toggle('visible', mode === 'teacher');
+
+  // 显示/隐藏拓扑图
+  document.getElementById('topoArea').classList.toggle('visible', mode === 'teacher');
+
+  // 更新标题
+  const titleEl = document.querySelector('.drw-h .drw-l');
+  if (titleEl) titleEl.textContent = mode === 'teacher' ? '教学设置' : '演讲设置';
+
+  // 更新菜单中的设置按钮文字
+  const settingsBtn = document.querySelector('.tbm-actions button:last-child');
+  if (settingsBtn) settingsBtn.textContent = mode === 'teacher' ? '教学设置' : '演讲设置';
+
+  // 更新空提示
+  const empty = document.getElementById('aiEmpty');
+  if (empty) empty.textContent = mode === 'teacher' ? '等待教学开始' : '等待演讲开始';
+
+  // 教师模式自动生成拓扑图
+  if (mode === 'teacher' && outlineItems.length > 0) {
+    generateTopology();
+  }
+
+  console.log(`[系统] 模式切换: ${mode}`);
+}
+
+// 更新 genAI 调用，传递 level 和 system_mode
+genAI = async function(transcript, contextText) {
+  generateCount++;
+  const idx = generateCount;
+  const empty = document.getElementById('aiEmpty');
+  if (empty) empty.remove();
+
+  const area = document.getElementById('aiArea');
+  const card = document.createElement('div');
+  card.className = 'ai-card';
+  const label = outlineItems[outlineIndex] || '';
+  card.innerHTML = `
+    <div class="ai-card-body" id="ab${idx}"></div>
+    <div class="ai-card-meta" id="am${idx}"></div>
+  `;
+  area.querySelectorAll('.ai-card').forEach(c => c.remove());
+  area.appendChild(card);
+
+  const body = document.getElementById(`ab${idx}`);
+  const meta = document.getElementById(`am${idx}`);
+  const t0 = Date.now();
+  _mcCount = 0;
+  let cc = 0, gotContent = false, usedFallback = false;
+  let generatedText = '';
+
+  const fallbackTimer = setTimeout(() => {
+    if (!gotContent && !usedFallback && standbyCache[label]) {
+      usedFallback = true;
+      showStandby(body, meta, standbyCache[label], label);
+    }
+  }, FALLBACK_TIMEOUT);
+
+  const fullTranscript = contextText
+    ? `[前文] ${contextText}\n[当前] ${transcript}`
+    : transcript;
+
+  try {
+    const controller = new AbortController();
+    const res = await fetch(`${LLM_URL}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: label,
+        transcript: fullTranscript,
+        knowledge: document.getElementById('knowledgeArea').value,
+        tone: currentTone,
+        provider: currentProvider,
+        level: currentLevel,
+        system_mode: currentSystemMode,
+      }),
+      signal: controller.signal,
+    });
+
+    if (usedFallback) { controller.abort(); return; }
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    while (true) {
+      if (usedFallback) { reader.cancel(); break; }
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const line of dec.decode(value).split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.text && !usedFallback) {
+            if (!gotContent) { gotContent = true; clearTimeout(fallbackTimer); }
+            generatedText += d.text;
+            for (const ch of d.text) { mcA(body, ch); cc++; }
+            area.scrollTop = area.scrollHeight;
+          }
+          if (d.done && !usedFallback) {
+            meta.textContent = `${((Date.now()-t0)/1000).toFixed(1)}s / ${cc} 字`;
+          }
+        } catch {}
+      }
+    }
+  } catch (e) {
+    clearTimeout(fallbackTimer);
+    if (!usedFallback) {
+      if (standbyCache[label]) {
+        usedFallback = true;
+        showStandby(body, meta, standbyCache[label], label);
+      } else {
+        body.textContent = '生成失败';
+        meta.textContent = '';
+      }
+    }
+  }
+
+  // 记录内容 + 自动标题
+  const curLabel = outlineItems[outlineIndex] || '';
+  if (curLabel) {
+    if (!titleTranscripts[curLabel]) titleTranscripts[curLabel] = [];
+    titleTranscripts[curLabel].push(transcript);
+    if (!titleContents[curLabel]) titleContents[curLabel] = [];
+    titleContents[curLabel].push(generatedText || (usedFallback ? standbyCache[curLabel] : ''));
+  }
+  if (!curLabel && transcript.length >= 10) {
+    autoGenerateTitle(transcript, generatedText, idx);
+  }
+  if (curLabel && !titleTranscripts[curLabel]) {
+    titleTranscripts[curLabel] = [transcript];
+    titleContents[curLabel] = [generatedText];
+  }
+
+  // 教师模式：高亮拓扑图中相关节点
+  if (currentSystemMode === 'teacher' && topoData) {
+    highlightTopoByContent(transcript + ' ' + generatedText);
+  }
+
+  // 生成完成后触发梗图（所有模式通用）
+  if (curLabel && generatedText) {
+    triggerMemeGeneration(transcript, generatedText, curLabel, idx);
+  }
+};
+
+// ===== 难度级别滑条交互 =====
+(function initLevelSlider() {
+  const track = document.getElementById('levelTrack');
+  const thumb = document.getElementById('levelThumb');
+  const fill = document.getElementById('levelFill');
+  if (!track) return;
+
+  // 在 track 上添加 7 个刻度点
+  for (let i = 1; i <= 7; i++) {
+    const tick = document.createElement('div');
+    tick.className = 'level-tick' + (i === 4 ? ' active' : '');
+    tick.dataset.level = i;
+    const pct = ((i - 1) / 6) * 100;
+    tick.style.bottom = pct + '%';
+    track.appendChild(tick);
+  }
+
+  function setLevel(level) {
+    level = Math.max(1, Math.min(7, Math.round(level)));
+    currentLevel = level;
+    const pct = ((level - 1) / 6) * 100;
+    thumb.style.bottom = pct + '%';
+    fill.style.height = pct + '%';
+    // 更新刻度高亮
+    track.querySelectorAll('.level-tick').forEach(t => {
+      t.classList.toggle('active', parseInt(t.dataset.level) <= level);
+    });
+    console.log(`[级别] 调整: ${level}`);
+  }
+
+  let dragging = false;
+
+  function getLevel(e) {
+    const rect = track.getBoundingClientRect();
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const ratio = 1 - (clientY - rect.top) / rect.height;
+    return Math.round(ratio * 6) + 1;
+  }
+
+  thumb.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); });
+  thumb.addEventListener('touchstart', (e) => { dragging = true; e.preventDefault(); }, { passive: false });
+
+  document.addEventListener('mousemove', (e) => { if (dragging) setLevel(getLevel(e)); });
+  document.addEventListener('touchmove', (e) => { if (dragging) setLevel(getLevel(e)); }, { passive: false });
+  document.addEventListener('mouseup', () => { dragging = false; });
+  document.addEventListener('touchend', () => { dragging = false; });
+
+  track.addEventListener('click', (e) => { setLevel(getLevel(e)); });
+})();
+
+// ===== 知识拓扑图 =====
+let topoData = null; // {nodes:[], edges:[]}
+let topoHighlightedNodes = new Set();
+let topoVisitedNodes = new Set();
+
+async function generateTopology() {
+  const canvas = document.getElementById('topoCanvas');
+  const empty = document.getElementById('topoEmpty');
+
+  if (outlineItems.length === 0) {
+    if (empty) empty.textContent = '添加课程提纲后生成拓扑图';
+    return;
+  }
+
+  // 显示加载
+  canvas.innerHTML = '<div class="topo-loading"><div class="ld"><span></span><span></span><span></span></div></div>';
+
+  try {
+    const res = await fetch(`${LLM_URL}/gen_topology`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        outline: outlineItems,
+        knowledge: document.getElementById('knowledgeArea').value,
+        title: outlineItems[outlineIndex] || '',
+        level: currentLevel,
+      }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    topoData = data;
+    topoVisitedNodes = new Set();
+    topoHighlightedNodes = new Set();
+    renderTopology();
+  } catch (e) {
+    console.error('[拓扑] 生成失败:', e);
+    canvas.innerHTML = '<div class="topo-empty">拓扑图生成失败，请重试</div>';
+  }
+}
+
+function renderTopology() {
+  if (!topoData || !topoData.nodes) return;
+  const canvas = document.getElementById('topoCanvas');
+  const rect = canvas.getBoundingClientRect();
+  const W = rect.width || 400;
+  const H = rect.height || 300;
+  const nodes = topoData.nodes;
+  const edges = topoData.edges || [];
+
+  // 改进布局：按 group 分行分列，充分利用空间
+  const groups = {};
+  nodes.forEach(n => {
+    const g = n.group || 0;
+    if (!groups[g]) groups[g] = [];
+    groups[g].push(n);
+  });
+  const groupKeys = Object.keys(groups).sort((a,b) => a-b);
+  const positions = {};
+  const pad = 80; // 边距
+  const usableW = W - pad * 2;
+  const usableH = H - pad * 2;
+
+  if (groupKeys.length <= 1) {
+    // 只有一个 group：圆形布局
+    const cx = W / 2, cy = H / 2;
+    const radius = Math.min(usableW, usableH) * 0.38;
+    nodes.forEach((n, ni) => {
+      const angle = (2 * Math.PI * ni / nodes.length) - Math.PI / 2;
+      positions[n.id] = {
+        x: cx + Math.cos(angle) * radius,
+        y: cy + Math.sin(angle) * radius * 0.7,
+      };
+    });
+  } else {
+    // 多 group：按列分布，组内纵向排列
+    const colW = usableW / groupKeys.length;
+    groupKeys.forEach((gk, gi) => {
+      const gNodes = groups[gk];
+      const cx = pad + colW * gi + colW / 2;
+      const rowH = usableH / (gNodes.length + 1);
+      gNodes.forEach((n, ni) => {
+        // 加小偏移避免太整齐
+        const jitterX = (Math.sin(ni * 2.7 + gi * 1.3) * colW * 0.15);
+        const jitterY = (Math.cos(ni * 3.1 + gi * 0.7) * rowH * 0.1);
+        positions[n.id] = {
+          x: Math.max(pad, Math.min(W - pad, cx + jitterX)),
+          y: Math.max(pad, Math.min(H - pad, pad + rowH * (ni + 1) + jitterY)),
+        };
+      });
+    });
+  }
+
+  // 渲染 SVG 连线（贝塞尔曲线）
+  let svgContent = '';
+  edges.forEach((e, ei) => {
+    const from = positions[e.from];
+    const to = positions[e.to];
+    if (!from || !to) return;
+    const isHighlight = topoHighlightedNodes.has(e.from) && topoHighlightedNodes.has(e.to);
+    // 贝塞尔曲线：根据索引交替弯曲方向，避免重叠
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const bend = (ei % 2 === 0 ? 1 : -1) * Math.min(30, dist * 0.15);
+    const mx = (from.x + to.x) / 2 + (-dy / dist) * bend;
+    const my = (from.y + to.y) / 2 + (dx / dist) * bend;
+    svgContent += `<path class="topo-edge${isHighlight ? ' highlight' : ''}" d="M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}" />`;
+    if (e.label) {
+      svgContent += `<text class="topo-edge-label" x="${mx}" y="${my - 6}">${e.label}</text>`;
+    }
+  });
+
+  let html = `<svg class="topo-svg">${svgContent}</svg>`;
+
+  // 渲染节点
+  nodes.forEach(n => {
+    const pos = positions[n.id];
+    if (!pos) return;
+    const isHL = topoHighlightedNodes.has(n.id);
+    const isVisited = topoVisitedNodes.has(n.id);
+    html += `<div class="topo-node${isHL ? ' highlight' : ''}${isVisited ? ' visited' : ''}"
+             style="left:${pos.x}px;top:${pos.y}px;transform:translate(-50%,-50%)${isHL ? ' scale(1.15)' : ''}"
+             data-node-id="${n.id}">${n.label}</div>`;
+  });
+
+  // 判断是否为高亮更新（非首次完整渲染）
+  const isHighlightUpdate = canvas.querySelector('.topo-node.mosaic-in') !== null;
+
+  canvas.innerHTML = html;
+
+  // 切换 has-highlight class
+  canvas.classList.toggle('has-highlight', topoHighlightedNodes.size > 0);
+
+  if (isHighlightUpdate) {
+    // 高亮更新：节点直接显示，不重跑马赛克
+    canvas.querySelectorAll('.topo-node').forEach(el => el.classList.add('mosaic-in'));
+    canvas.querySelectorAll('.topo-edge, .topo-edge-label').forEach(el => el.classList.add('mosaic-in'));
+  } else {
+    // 首次渲染：马赛克渐显（随机延迟逐个显现）
+    requestAnimationFrame(() => {
+      // 连线渐显
+      canvas.querySelectorAll('.topo-edge, .topo-edge-label').forEach(el => {
+        const delay = 80 + Math.random() * 500;
+        setTimeout(() => el.classList.add('mosaic-in'), delay);
+      });
+      // 节点马赛克渐显（打乱顺序）
+      const shuffled = [...canvas.querySelectorAll('.topo-node')].sort(() => Math.random() - 0.5);
+      shuffled.forEach((el, i) => {
+        const delay = 150 + i * 140 + Math.random() * 200;
+        setTimeout(() => el.classList.add('mosaic-in'), delay);
+      });
+    });
+  }
+}
+
+function highlightTopoByContent(text) {
+  if (!topoData || !topoData.nodes) return;
+  // 先清除所有高亮
+  topoHighlightedNodes.clear();
+  // 匹配节点 label
+  topoData.nodes.forEach(n => {
+    if (text.includes(n.label)) {
+      topoHighlightedNodes.add(n.id);
+      topoVisitedNodes.add(n.id);
+    }
+  });
+  renderTopology();
+}
+
+// 大纲变化时重新生成拓扑图
+let _topoRefreshTimer = null;
+const _origRenderOutline = renderOutline;
+renderOutline = function() {
+  _origRenderOutline();
+  if (currentSystemMode === 'teacher' && outlineItems.length > 0) {
+    clearTimeout(_topoRefreshTimer);
+    _topoRefreshTimer = setTimeout(() => {
+      if (currentSystemMode === 'teacher') generateTopology();
+    }, 1500);
+  }
+};
 
 syncHW();
 renderSchemaList();

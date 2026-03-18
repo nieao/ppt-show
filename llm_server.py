@@ -78,38 +78,106 @@ TONE_PROMPTS = {
     "roast": f"Summarize everything the speaker said into ONE concise Chinese sentence that captures the overall theme and key takeaway. {_SYS_BASE}",
 }
 
+# ===== 教师模式提示词 =====
+# 难度级别描述（1-7，对应滑条位置）
+LEVEL_DESC = {
+    1: "幼儿园小朋友（5-6岁）：用最简单的词汇，短句子，生活中的比喻，像讲故事一样",
+    2: "小学低年级（7-9岁）：简单词汇，具体形象的例子，活泼有趣的语气",
+    3: "小学高年级（10-12岁）：可以用稍微复杂的概念，但要配合生动的类比",
+    4: "初中生（13-15岁）：可以引入抽象概念，但需要具体例子辅助理解",
+    5: "高中生（16-18岁）：可以使用学科术语，逻辑推理，适当的深度分析",
+    6: "大学生（18-22岁）：专业术语，学术视角，跨学科联系，批判性思维",
+    7: "研究生/专业人士：学术深度，前沿概念，方法论分析，行业洞察",
+}
+
+def _teacher_sys(tone_key, level):
+    """根据教师模式子类型和难度级别生成系统提示词"""
+    lvl = LEVEL_DESC.get(level, LEVEL_DESC[4])
+    base = f"你是课堂教学辅助AI。目标受众：{lvl}。输出纯中文，禁止emoji、符号、markdown。"
+
+    if tone_key == "teach_example":
+        return f"{base}\n根据教师正在讲述的内容，生成一个贴近学生生活的具体范例或类比。要形象生动，让学生一听就懂。50-80字。只输出范例内容，不要标题、编号、解释。"
+    elif tone_key == "teach_quote":
+        return f"你是金句口诀生成器。目标受众：{lvl}。只输出一句15-30字的中文金句或口诀，朗朗上口便于背诵。禁止输出任何标题、编号、解释、补充内容。只输出金句本身。"
+    elif tone_key == "teach_script":
+        return f"{base}\n基于教师正在讲述的要点，生成一段扩展讲稿。补充背景知识、衔接语、引导提问。帮助教师更流畅地展开教学。80-150字。"
+    elif tone_key == "teach_quiz":
+        return f"{base}\n根据教师刚讲的内容，出一道随堂检测题（选择题或简答题）。题目要紧扣刚才的知识点，难度适配学生水平。附上简短答案。60-100字。"
+    return base
+
 CLAUDE_MODEL = "sonnet"
 CLAUDE_CMD = "claude.cmd"  # Windows 下 npm 全局命令需要 .cmd 后缀
 
 
 @app.route("/generate", methods=["POST"])
 def generate():
-    """流式生成补充内容（支持风格切换 + 本地/云端切换）"""
+    """流式生成补充内容（支持风格切换 + 本地/云端切换 + 教师模式）"""
     data = request.json or {}
     title = data.get("title", "")
     transcript = data.get("transcript", "")
     knowledge = data.get("knowledge", "")
     tone = data.get("tone", "easy")
     provider = data.get("provider", "local")
+    level = max(1, min(7, data.get("level", 4)))  # 难度级别 1-7，默认4（初中）
+    system_mode = data.get("system_mode", "speech")  # speech | teacher
 
     if not transcript and not title:
         return jsonify({"error": "缺少题目或语音内容"}), 400
 
-    system_prompt = TONE_PROMPTS.get(tone, TONE_PROMPTS["pro"])
+    # 根据系统模式选择提示词
+    if system_mode == "teacher" and tone.startswith("teach_"):
+        system_prompt = _teacher_sys(tone, level)
+    else:
+        system_prompt = TONE_PROMPTS.get(tone, TONE_PROMPTS["pro"])
 
-    user_prompt = f"""{transcript}
+    # 教师模式的 user_prompt
+    if system_mode == "teacher":
+        knowledge_part = f"\n\n【课程知识库】：\n{knowledge[:2000]}" if knowledge else ""
+        if tone == "teach_quote":
+            user_prompt = f"""【教师正在讲述】：
+{transcript}{knowledge_part}
 
-INSTRUCTION: Summarize the above speech into ONE short Chinese sentence (under 15 characters). Output ONLY the sentence itself in plain Chinese text. NO emoji, NO symbols, NO markdown, NO prefix, NO title, NO bullet points. Just the sentence."""
+请把以上知识点浓缩成一句朗朗上口的金句或口诀（15-30字），方便学生记忆。只输出金句本身，不要任何解释。"""
+        elif tone == "teach_example":
+            user_prompt = f"""【教师正在讲述】：
+{transcript}{knowledge_part}
+
+请生成一个贴近学生生活的具体范例或类比（50-80字）。只输出范例内容。"""
+        else:
+            user_prompt = f"""【教师正在讲述】：
+{transcript}{knowledge_part}
+
+请根据以上教学内容生成辅助材料。输出纯中文，禁止使用任何符号、emoji、markdown格式。"""
+    else:
+        # 演讲模式：根据 tone 生成不同类型的内容，紧扣录音中的人、物、事
+        tone_instructions = {
+            "easy": "请紧扣演讲中提到的具体人物、事物、事件，提炼一句有力的金句（15-30字）。金句必须引用或化用演讲者的原话或核心观点，不要泛泛而谈。只输出金句本身。",
+            "meme": "请紧扣演讲中提到的具体人物、事物、事件，举一个生动具体的例子或类比（50-100字）。例子必须与演讲者正在讲的内容直接相关，用听众熟悉的场景来解释。只输出例子内容。",
+            "pro": "请紧扣演讲中提到的具体人物、事物、事件，用通俗的语言解释其核心逻辑（50-100字）。解释必须围绕演讲者提到的关键概念展开，不要引入无关内容。只输出解释内容。",
+            "roast": "请紧扣演讲中提到的具体人物、事物、事件，将内容浓缩为一段总结（30-80字）。总结必须涵盖演讲者提到的关键词和核心论点。只输出总结内容。",
+        }
+        instruction = tone_instructions.get(tone, tone_instructions["easy"])
+        knowledge_part = f"\n\n【背景知识】：\n{knowledge[:2000]}" if knowledge else ""
+        user_prompt = f"""【演讲题目】：{title}
+【演讲内容】：{transcript}{knowledge_part}
+
+{instruction}
+要求：输出纯中文，禁止使用任何符号、emoji、markdown格式。"""
+
+    # 短输出模式：金句和范例限制字数
+    max_chars = None
+    if system_mode == "teacher" and tone in ("teach_quote", "teach_example"):
+        max_chars = 60 if tone == "teach_quote" else 150
 
     # 云端模式：调用 claude CLI
     if provider == "cloud":
-        return _generate_cloud(system_prompt, user_prompt)
+        return _generate_cloud(system_prompt, user_prompt, max_chars=max_chars)
 
     # 本地模式：调用 ollama
-    return _generate_local(system_prompt, user_prompt)
+    return _generate_local(system_prompt, user_prompt, max_chars=max_chars)
 
 
-def _generate_local(system_prompt, user_prompt):
+def _generate_local(system_prompt, user_prompt, max_chars=None):
     """本地 ollama 流式生成"""
     payload = json.dumps({
         "model": MODEL,
@@ -147,7 +215,7 @@ def _generate_local(system_prompt, user_prompt):
     )
 
 
-def _generate_cloud(system_prompt, user_prompt):
+def _generate_cloud(system_prompt, user_prompt, max_chars=None):
     """云端 claude CLI 流式生成"""
     cmd = [CLAUDE_CMD, "-p", "--model", CLAUDE_MODEL, "--output-format", "text"]
     if system_prompt:
@@ -165,11 +233,20 @@ def _generate_cloud(system_prompt, user_prompt):
             # 流式读取 claude CLI 输出
             reader = io.TextIOWrapper(proc.stdout, encoding="utf-8", errors="replace")
             buf = ""
+            total_chars = 0
             while True:
                 ch = reader.read(1)
                 if not ch:
                     break
                 buf += ch
+                total_chars += 1
+                # max_chars 截断（金句/范例等短输出模式）
+                if max_chars and total_chars >= max_chars:
+                    if buf:
+                        yield f"data: {json.dumps({'text': buf}, ensure_ascii=False)}\n\n"
+                        buf = ""
+                    proc.kill()
+                    break
                 # 每 4 字或遇到标点就 flush
                 if len(buf) >= 4 or ch in "\n。，！？；：、":
                     yield f"data: {json.dumps({'text': buf}, ensure_ascii=False)}\n\n"
@@ -439,6 +516,50 @@ def serve_comfyui_image():
         image_data = resp.read()
         content_type = resp.headers.get("Content-Type", "image/png")
         return Response(image_data, mimetype=content_type)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/gen_topology", methods=["POST"])
+def gen_topology():
+    """根据大纲和知识库生成知识拓扑图（JSON 节点+边）"""
+    data = request.json or {}
+    outline = data.get("outline", [])
+    knowledge = data.get("knowledge", "")
+    title = data.get("title", "")
+    level = data.get("level", 4)
+
+    if not outline and not knowledge and not title:
+        return jsonify({"error": "缺少内容"}), 400
+
+    outline_text = "、".join(outline) if outline else title
+    knowledge_part = f"\n\n知识库参考：\n{knowledge[:2000]}" if knowledge else ""
+
+    user_prompt = f"""请根据以下课程大纲生成知识拓扑图的JSON数据。
+
+【课程大纲】：{outline_text}{knowledge_part}
+
+要求：
+1. 生成 nodes 数组和 edges 数组
+2. 每个 node 包含：id（字符串）、label（中文2-6字）、group（属于哪个大纲章节的索引，从0开始）
+3. 每个 edge 包含：from（源id）、to（目标id）、label（可选，关系描述1-3字）
+4. 节点数量 8-15 个，覆盖核心概念
+5. 边表示知识点之间的逻辑关系（因果、包含、对比、递进等）
+6. 输出纯JSON，不要任何其他内容
+
+JSON格式：
+{{"nodes":[{{"id":"n1","label":"概念名","group":0}}],"edges":[{{"from":"n1","to":"n2","label":"关系"}}]}}"""
+
+    try:
+        text = llm_call(
+            "你是知识图谱生成专家。只输出纯JSON，禁止任何其他内容。",
+            user_prompt, max_tokens=800, temperature=0.5
+        )
+        match = re.search(r'\{.*\}', text, re.DOTALL)
+        if match:
+            parsed = json.loads(match.group())
+            return jsonify(parsed)
+        return jsonify({"error": "解析失败", "raw": text}), 500
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
