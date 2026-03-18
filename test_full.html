@@ -121,7 +121,7 @@
   .left-transcript {
     position: absolute;
     bottom: 100px; left: 56px; right: 56px;
-    height: 80px; overflow: hidden;
+    height: 120px; overflow: hidden;
   }
   .left-transcript-inner {
     position: absolute; bottom: 0; left: 0; right: 0;
@@ -129,12 +129,18 @@
   }
   .left-transcript .t-line {
     font-size: 0.82rem; line-height: 1.6;
-    color: rgba(250,250,250,0.5); margin-bottom: 2px;
+    color: rgba(250,250,250,0.35); margin-bottom: 2px;
     opacity: 0; transform: translateY(8px);
     animation: fadeUp 0.3s forwards;
+    transition: font-size 0.3s, color 0.3s;
   }
-  .left-transcript .t-line:last-child { color: rgba(250,250,250,0.8); }
-  .left-transcript .t-line:nth-last-child(2) { opacity: 0.5; }
+  /* 当前正在朗读的最新一行：放大 + 高亮 */
+  .left-transcript .t-line:last-child {
+    font-size: 1.1rem;
+    color: rgba(250,250,250,0.95);
+    font-weight: 400;
+  }
+  .left-transcript .t-line:nth-last-child(2) { opacity: 0.5; font-size: 0.85rem; color: rgba(250,250,250,0.5); }
   .left-transcript .t-line:nth-last-child(3) { opacity: 0.25; }
   .left-transcript-fade-top {
     position: absolute; top: 0; left: 0; right: 0; height: 40px;
@@ -2331,10 +2337,12 @@ function openGallery() {
   } else {
     grid.innerHTML = done.map((item, i) => {
       const realIdx = memeItems.indexOf(item);
+      // 优先显示 AI 解说最后两句话，其次用金句提取的 quote
+      const displayQuote = item.quote || '';
       return `<div class="gallery-card" onclick="openSlideshow(${realIdx})" style="transition-delay:${i*0.08}s">
         <img src="${item.imageUrl}" alt="" />
         <div class="gallery-card-info">
-          <div class="gallery-card-quote">${item.quote}</div>
+          <div class="gallery-card-quote">${escapeHTML(displayQuote)}</div>
           <div class="gallery-card-num">${String(i+1).padStart(2,'0')} / ${item.title || 'UNTITLED'}</div>
         </div>
       </div>`;
@@ -2772,9 +2780,7 @@ async function runDemo() {
 
   // 4. 逐段播放每个主题
   for (let section = 0; section < DEMO_OUTLINE.length; section++) {
-    outlineIndex = section;
-    renderOutline();
-    updateLeftMemeForOutline();
+    goOutline(section);
 
     // 切换当前节的风格（通过 mode 映射）
     const tone = DEMO_TONES[section] || 'easy';
@@ -2789,15 +2795,15 @@ async function runDemo() {
     if (!titleTranscripts[title]) titleTranscripts[title] = [];
 
     for (let i = 0; i < lines.length; i++) {
-      addTLine(lines[i]);
       batch.push(lines[i]);
 
-      // TTS 朗读左下角转写文字（流式入队不等待，播放连续不断）
+      // TTS 模式：speakText 入队，processQueue 播放时自动 addTLine
+      // 非 TTS 模式：手动 addTLine 显示
       if (ttsEnabled) {
         speakText(lines[i]);
-        // 短暂等待让 UI 更新，不等播放完
         await sleep(300);
       } else {
+        addTLine(lines[i]);
         await sleep(lines[i].length * 200 + 500 + Math.random() * 800);
       }
 
@@ -2849,6 +2855,66 @@ ATP是细胞的能量货币，由ADP和无机磷酸结合而成，水解时释�
 const TEACHER_DEMO_TONES = ['teach_example', 'teach_quiz', 'teach_script'];
 // 教师模式级别递进
 const TEACHER_DEMO_LEVELS = [3, 4, 5];
+
+// ===== 小学科学范例（水的三态变化）=====
+const SCIENCE_DEMO_OUTLINE = [
+  '水的三态变化 — 固态液态气态',
+  '温度的魔法 — 加热和冷却',
+  '生活中的水变身 — 下雨下雪和露水',
+];
+
+const SCIENCE_DEMO_KNOWLEDGE = `水有三种形态：固态（冰）、液态（水）、气态（水蒸气）。
+冰是固态的水，温度在0度以下时水会结冰。
+水加热到100度会沸腾，变成水蒸气飘到空中。
+水蒸气遇到冷空气会凝结成小水滴，就是我们看到的云和雾。
+小水滴越聚越多就会变成雨滴落下来，这就是下雨。
+温度特别低的时候，小水滴会直接变成冰晶，落下来就是雪。
+早晨草地上的露水，是空气中的水蒸气遇到冷的草叶凝结而成的。
+水的三态变化是可逆的，冰可以化成水，水可以变成水蒸气，水蒸气也可以变回水。`;
+
+const SCIENCE_DEMO_TONES = ['teach_example', 'teach_example', 'teach_quiz'];
+const SCIENCE_DEMO_LEVELS = [2, 2, 2]; // 小学低年级
+
+const SCIENCE_DEMO_TRANSCRIPTS = [
+  [
+    '小朋友们大家好',
+    '今天我们来认识一个神奇的朋友 那就是水',
+    '水是我们每天都会见到的',
+    '但你知道吗 水会变身哦',
+    '冬天的时候 水会变成硬邦邦的冰',
+    '冰就是固态的水 摸起来冷冷的硬硬的',
+    '夏天的时候 冰淇淋放在外面会化掉',
+    '那就是冰融化变回了水',
+    '水是液态的 可以流来流去',
+    '倒进杯子就是杯子的形状 倒进碗里就是碗的形状',
+  ],
+  [
+    '那水还能怎么变身呢',
+    '妈妈烧水的时候 水壶上面会冒白气',
+    '那个白气就是水蒸气遇到冷空气变成的小水滴',
+    '其实水蒸气是看不见的 它跑到空气里去了',
+    '就像我们洗完澡 镜子上面会有一层雾',
+    '那就是热热的水蒸气碰到冷的镜子变成了小水珠',
+    '所以温度高了 水会变成水蒸气飞走',
+    '温度低了 水蒸气又会变回小水滴',
+    '温度再低 水就会变成冰',
+    '这就是温度的魔法',
+  ],
+  [
+    '我们来看看生活中水的变身',
+    '天上的云是什么呢',
+    '云就是好多好多的小水滴聚在一起',
+    '小水滴越聚越重 就掉下来变成了雨',
+    '如果天气特别特别冷',
+    '小水滴会变成漂亮的冰晶 飘下来就是雪花',
+    '每一片雪花的形状都不一样哦',
+    '早上起来 草地上亮晶晶的是什么',
+    '那是露水 是晚上空气变冷了',
+    '空气里的水蒸气变成了小水珠粘在草叶上',
+    '所以啊 水一直在变身',
+    '从地上到天上 从天上到地上 一直在循环',
+  ],
+];
 
 const TEACHER_DEMO_TRANSCRIPTS = [
   [
@@ -2918,10 +2984,7 @@ async function runTeacherDemo() {
 
   // 逐段教学
   for (let section = 0; section < TEACHER_DEMO_OUTLINE.length; section++) {
-    outlineIndex = section;
-    renderOutline();
-    updateLeftMemeForOutline();
-    pregenMemeForTitle();
+    goOutline(section);
 
     // 切换教师模式的tone
     const tone = TEACHER_DEMO_TONES[section] || 'teach_example';
@@ -2946,9 +3009,15 @@ async function runTeacherDemo() {
     if (!titleTranscripts[title]) titleTranscripts[title] = [];
 
     for (let i = 0; i < lines.length; i++) {
-      addTLine(lines[i]);
       batch.push(lines[i]);
-      await sleep(lines[i].length * 180 + 400 + Math.random() * 600);
+
+      if (ttsEnabled) {
+        speakText(lines[i]);
+        await sleep(300);
+      } else {
+        addTLine(lines[i]);
+        await sleep(lines[i].length * 180 + 400 + Math.random() * 600);
+      }
 
       if (batch.length >= 5 || i === lines.length - 1) {
         const batchText = batch.join('');
@@ -2958,7 +3027,7 @@ async function runTeacherDemo() {
         if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
         batch = [];
         await genAI(batchText, contextText);
-        await sleep(2000);
+        await sleep(1500);
       }
     }
 
@@ -2969,17 +3038,98 @@ async function runTeacherDemo() {
   console.log('[演示] 教师模式演示完成');
 }
 
+// ===== 小学科学范例运行 =====
+async function runScienceDemo() {
+  console.log('[演示] 启动小学科学范例');
+  if (currentSystemMode !== 'teacher') setSystemMode('teacher');
+  await sleep(500);
+
+  outlineItems = [...SCIENCE_DEMO_OUTLINE];
+  outlineIndex = 0;
+  renderOutline();
+  document.getElementById('knowledgeArea').value = SCIENCE_DEMO_KNOWLEDGE;
+
+  await sleep(1000);
+  genFirstMeme();
+  await generateTopology();
+  await sleep(2000);
+
+  for (let section = 0; section < SCIENCE_DEMO_OUTLINE.length; section++) {
+    goOutline(section);
+
+    const tone = SCIENCE_DEMO_TONES[section] || 'teach_example';
+    const modes = TEACHER_MODES;
+    const found = modes.find(m => m.tone === tone);
+    if (found) setMode(found.mode);
+
+    currentLevel = SCIENCE_DEMO_LEVELS[section] || 2;
+    const pct = ((currentLevel - 1) / 6) * 100;
+    const thumb = document.getElementById('levelThumb');
+    const fill = document.getElementById('levelFill');
+    if (thumb) thumb.style.bottom = pct + '%';
+    if (fill) fill.style.height = pct + '%';
+
+    console.log(`[演示] 第 ${section+1} 课: ${SCIENCE_DEMO_OUTLINE[section]} (${tone}, 级别${currentLevel})`);
+
+    const lines = SCIENCE_DEMO_TRANSCRIPTS[section] || [];
+    const title = SCIENCE_DEMO_OUTLINE[section];
+    let batch = [];
+    if (!titleTranscripts[title]) titleTranscripts[title] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      batch.push(lines[i]);
+      if (ttsEnabled) {
+        speakText(lines[i]);
+        await sleep(300);
+      } else {
+        addTLine(lines[i]);
+        await sleep(lines[i].length * 180 + 400 + Math.random() * 600);
+      }
+
+      if (batch.length >= 5 || i === lines.length - 1) {
+        const batchText = batch.join('');
+        const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
+        titleTranscripts[title].push(batchText);
+        recentTranscripts.push(...batch);
+        if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
+        batch = [];
+        await genAI(batchText, contextText);
+        await sleep(1500);
+      }
+    }
+    await sleep(2000);
+    if (section < SCIENCE_DEMO_OUTLINE.length - 1) await sleep(1500);
+  }
+  console.log('[演示] 小学科学范例完成');
+}
+
 // ===== 统一演示入口 =====
 let demoRunning = false;
+let _pendingDemoType = null;  // 'speech' | 'teacher' | 'science'
 
 function startDemo() {
   if (demoRunning) {
     console.log('[演示] 已在运行中');
     return;
   }
-  demoRunning = true;
 
-  const run = currentSystemMode === 'teacher' ? runTeacherDemo : runDemo;
+  // 如果在教师模式，弹出选择
+  if (currentSystemMode === 'teacher' && !_pendingDemoType) {
+    _showDemoChooser();
+    return;
+  }
+
+  demoRunning = true;
+  let run;
+  if (_pendingDemoType === 'science') {
+    run = runScienceDemo;
+  } else if (currentSystemMode === 'teacher') {
+    run = runTeacherDemo;
+  } else {
+    run = runDemo;
+  }
+  _pendingDemoType = null;
+
   run().then(() => {
     demoRunning = false;
     console.log('[演示] 结束');
@@ -2989,9 +3139,35 @@ function startDemo() {
   });
 }
 
-// URL 带 ?demo 或 ?teacher-demo 时自动启动
-if (window.location.search.includes('teacher-demo')) {
-  setTimeout(() => { setSystemMode('teacher'); setTimeout(startDemo, 500); }, 2000);
+function _showDemoChooser() {
+  // 在 AI 区域显示选择卡片
+  const area = document.getElementById('aiArea');
+  area.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:16px;padding:24px;">
+      <div style="font-size:0.72rem;letter-spacing:0.35em;color:var(--warm);">选择范例</div>
+      <div style="border:1px solid rgba(200,168,130,0.15);padding:20px;cursor:pointer;transition:all 0.3s;"
+           onmouseover="this.style.borderColor='var(--warm)';this.style.transform='translateY(-2px)'"
+           onmouseout="this.style.borderColor='rgba(200,168,130,0.15)';this.style.transform='none'"
+           onclick="_pendingDemoType='science';startDemo()">
+        <div style="font-family:'Noto Serif SC',serif;font-size:1rem;color:rgba(250,250,250,0.9);margin-bottom:6px;">水的三态变化</div>
+        <div style="font-size:0.78rem;color:rgba(250,250,250,0.4);">小学二年级 · 科学 · 固态液态气态</div>
+      </div>
+      <div style="border:1px solid rgba(200,168,130,0.15);padding:20px;cursor:pointer;transition:all 0.3s;"
+           onmouseover="this.style.borderColor='var(--warm)';this.style.transform='translateY(-2px)'"
+           onmouseout="this.style.borderColor='rgba(200,168,130,0.15)';this.style.transform='none'"
+           onclick="_pendingDemoType='teacher';startDemo()">
+        <div style="font-family:'Noto Serif SC',serif;font-size:1rem;color:rgba(250,250,250,0.9);margin-bottom:6px;">光合作用与能量</div>
+        <div style="font-size:0.78rem;color:rgba(250,250,250,0.4);">高中生物 · 光反应暗反应 · ATP循环</div>
+      </div>
+    </div>
+  `;
+}
+
+// URL 带 ?demo 或 ?teacher-demo 或 ?science-demo 时自动启动
+if (window.location.search.includes('science-demo')) {
+  setTimeout(() => { setSystemMode('teacher'); _pendingDemoType = 'science'; setTimeout(startDemo, 500); }, 2000);
+} else if (window.location.search.includes('teacher-demo')) {
+  setTimeout(() => { setSystemMode('teacher'); _pendingDemoType = 'teacher'; setTimeout(startDemo, 500); }, 2000);
 } else if (window.location.search.includes('demo')) {
   setTimeout(startDemo, 2000);
 }
@@ -3129,7 +3305,12 @@ genAI = async function(transcript, contextText) {
     <div class="ai-card-body" id="ab${idx}"></div>
     <div class="ai-card-meta" id="am${idx}"></div>
   `;
-  area.querySelectorAll('.ai-card').forEach(c => c.remove());
+  // 旧卡片淡出（保留到新内容出现再移除）
+  area.querySelectorAll('.ai-card').forEach(c => {
+    c.style.transition = 'opacity 0.4s';
+    c.style.opacity = '0.15';
+    c.classList.add('ai-card-old');
+  });
   area.appendChild(card);
 
   const body = document.getElementById(`ab${idx}`);
@@ -3180,7 +3361,11 @@ genAI = async function(transcript, contextText) {
         try {
           const d = JSON.parse(line.slice(6));
           if (d.text && !usedFallback) {
-            if (!gotContent) { gotContent = true; clearTimeout(fallbackTimer); }
+            if (!gotContent) {
+              gotContent = true; clearTimeout(fallbackTimer);
+              // 新内容到了，移除旧卡片
+              area.querySelectorAll('.ai-card-old').forEach(c => c.remove());
+            }
             generatedText += d.text;
             for (const ch of d.text) { mcA(body, ch); cc++; }
             area.scrollTop = area.scrollHeight;
@@ -3230,7 +3415,28 @@ genAI = async function(transcript, contextText) {
     triggerMemeGeneration(transcript, generatedText, curLabel, idx);
   }
 
-  // TTS 语音播放
+  // 提取最后两句话作为引言，附加到梗图汇总
+  if (generatedText) {
+    const sentences = generatedText
+      .replace(/([。！？；])/g, '$1|S|')
+      .split('|S|')
+      .map(s => s.trim())
+      .filter(s => s.length >= 4);
+    const lastTwo = sentences.slice(-2).join('');
+    if (lastTwo) {
+      // 找到当前标题对应的梗图，更新 quote
+      const matchMeme = memeItems.find(m => m.title === curLabel && m.status !== 'error');
+      if (matchMeme) {
+        matchMeme.quote = lastTwo;
+      }
+      // 也存到全局引言列表
+      if (!window._quoteCollection) window._quoteCollection = [];
+      window._quoteCollection.push({ title: curLabel, quote: lastTwo, ts: Date.now() });
+    }
+  }
+
+  // TTS 语音播放：将 AI 生成内容也送到左下角字幕朗读
+  // （与转写文字统一走 addTLine + speakText 通道）
   if (ttsEnabled && generatedText) {
     speakText(generatedText);
   }
