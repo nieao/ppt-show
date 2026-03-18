@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>弹幕模拟器 — PPT Show 远控测试</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500&display=swap');
+
+  :root {
+    --black: #1a1a1a;
+    --dark: #2d2d2d;
+    --gray-700: #555;
+    --gray-500: #888;
+    --gray-300: #bbb;
+    --gray-100: #e8e8e8;
+    --white: #fafafa;
+    --warm: #c8a882;
+    --warm-light: #e8d5c0;
+    --warm-bg: #f5f0eb;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--white);
+    color: var(--dark);
+    min-height: 100vh;
+  }
+
+  /* 顶部暖色线 */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0;
+    width: 120px; height: 3px;
+    background: var(--warm);
+    z-index: 100;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 80px 48px;
+  }
+
+  /* 段落标签 */
+  .section-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.35em;
+    color: var(--warm);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--black);
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    font-size: 0.85rem;
+    color: var(--gray-500);
+    margin-bottom: 48px;
+  }
+
+  /* 三栏布局 */
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 48px;
+  }
+
+  .card {
+    border: 1px solid var(--gray-100);
+    padding: 24px;
+    position: relative;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 0; height: 2px;
+    background: var(--warm);
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card:hover { transform: translateY(-4px); }
+  .card:hover::before { width: 100%; }
+
+  .card-title {
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.9rem;
+    color: var(--black);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--warm);
+    flex-shrink: 0;
+  }
+
+  /* 状态灯 */
+  .status-light {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .status-light.ok { background: #4a9; }
+  .status-light.off { background: var(--gray-300); }
+  .status-light.error { background: #c55; }
+
+  /* 输入框 */
+  input, textarea, select {
+    width: 100%;
+    border: 1px solid var(--gray-100);
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: var(--dark);
+    background: transparent;
+    outline: none;
+    transition: border-color 0.3s;
+    margin-bottom: 10px;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--warm);
+  }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* 按钮 */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 24px;
+    border: 1px solid var(--gray-100);
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: var(--dark);
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 0.05em;
+  }
+  .btn:hover {
+    border-color: var(--warm);
+    color: var(--warm);
+  }
+  .btn.primary {
+    background: var(--black);
+    color: var(--white);
+    border-color: var(--black);
+  }
+  .btn.primary:hover {
+    background: var(--warm);
+    border-color: var(--warm);
+    color: var(--white);
+  }
+  .btn.small {
+    padding: 6px 14px;
+    font-size: 0.75rem;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  /* 日志区 */
+  .log-area {
+    border: 1px solid var(--gray-100);
+    padding: 16px;
+    max-height: 400px;
+    overflow-y: auto;
+    font-size: 0.78rem;
+    line-height: 1.8;
+    color: var(--gray-700);
+    scrollbar-width: thin;
+  }
+  .log-area::-webkit-scrollbar { width: 4px; }
+  .log-area::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 2px; }
+
+  .log-item {
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.03);
+    display: flex;
+    gap: 8px;
+  }
+  .log-time { color: var(--gray-300); font-size: 0.7rem; flex-shrink: 0; }
+  .log-type {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    padding: 1px 6px;
+    border: 1px solid;
+    flex-shrink: 0;
+    line-height: 1.6;
+  }
+  .log-type.cmd { color: var(--warm); border-color: var(--warm-light); }
+  .log-type.danmaku { color: #5a8; border-color: #8cb; }
+  .log-type.api { color: #68a; border-color: #8ac; }
+  .log-type.error { color: #c55; border-color: #c88; }
+
+  /* 提纲编辑器 */
+  .outline-editor {
+    margin-top: 12px;
+  }
+  .section-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: flex-start;
+  }
+  .section-row input { flex: 1; margin-bottom: 0; }
+  .section-row textarea { flex: 2; margin-bottom: 0; min-height: 40px; }
+  .section-num {
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.8rem;
+    color: var(--warm);
+    opacity: 0.5;
+    line-height: 40px;
+    flex-shrink: 0;
+    width: 24px;
+    text-align: center;
+  }
+
+  /* 两栏 */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  /* 分隔线 */
+  hr {
+    border: none;
+    border-top: 1px solid var(--gray-100);
+    margin: 48px 0;
+  }
+
+  /* 弹幕预设按钮 */
+  .preset-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .preset-btn {
+    padding: 4px 12px;
+    border: 1px solid var(--gray-100);
+    background: transparent;
+    font-size: 0.75rem;
+    color: var(--gray-700);
+    cursor: pointer;
+    transition: all 0.3s;
+    border-radius: 12px;
+  }
+  .preset-btn:hover {
+    border-color: var(--warm);
+    color: var(--warm);
+  }
+
+  @media (max-width: 768px) {
+    .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    .container { padding: 48px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="section-label">01 / 远控测试</div>
+  <h1>弹幕模拟器</h1>
+  <p class="subtitle">模拟「弹幕 → 龙虾聚合 → 提纲 → PPT生成 → 开讲」闭环</p>
+
+  <!-- B站直播间连接 -->
+  <div class="card" style="margin-bottom:32px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div class="card-title" style="margin-bottom:0;"><span class="dot"></span>B站直播间</div>
+    <input id="bili-room" placeholder="输入房间号" value="" style="width:140px;margin-bottom:0;">
+    <button class="btn primary" id="btn-bili" onclick="toggleBilibili()">连接</button>
+    <span id="bili-status" style="font-size:0.78rem;color:var(--gray-500);">未连接</span>
+    <span id="bili-stats" style="font-size:0.72rem;color:var(--gray-300);margin-left:auto;"></span>
+  </div>
+
+  <!-- 状态区 -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>服务状态</div>
+      <div id="status-area" style="font-size:0.8rem;line-height:2;">
+        <div><span class="status-light off" id="light-llm"></span>LLM 服务 (8098)</div>
+        <div><span class="status-light off" id="light-sse"></span>SSE 命令流</div>
+        <div><span class="status-light off" id="light-bili"></span>B站弹幕</div>
+        <div><span class="status-light off" id="light-comfyui"></span>ComfyUI</div>
+        <div><span class="status-light off" id="light-tts"></span>TTS 服务</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn small" onclick="checkHealth()">刷新状态</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>会话控制</div>
+      <div style="font-size:0.8rem;margin-bottom:8px;">
+        <label>运行模式：</label>
+        <select id="sel-mode" style="width:auto;display:inline;padding:4px 8px;">
+          <option value="manual">手动</option>
+          <option value="assist">辅助</option>
+          <option value="auto">自动</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="startSession()">开始会话</button>
+        <button class="btn" onclick="interruptSession()">中断</button>
+      </div>
+      <div style="font-size:0.75rem;color:var(--gray-500);margin-top:12px;" id="session-info">未连接</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>快捷操作</div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn small" onclick="sendQuickOutline()">发送示例提纲</button>
+        <button class="btn small" onclick="triggerGenerate()">触发生成</button>
+        <button class="btn small" onclick="triggerSpeak()">测试语音</button>
+        <button class="btn small" onclick="switchMode('auto')">切自动模式</button>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- 弹幕发送 -->
+  <div class="section-label">02 / 弹幕输入</div>
+  <div class="grid-2" style="margin-bottom:24px;">
+    <div>
+      <input id="dm-user" placeholder="用户名（可选）" value="观众A">
+      <input id="dm-text" placeholder="输入弹幕内容..." onkeydown="if(event.key==='Enter')sendDanmaku()">
+      <div class="btn-row">
+        <button class="btn primary" onclick="sendDanmaku()">发送弹幕</button>
+        <button class="btn" onclick="batchDanmaku()">模拟一波弹幕</button>
+      </div>
+      <div class="preset-grid" style="margin-top:12px;">
+        <div class="section-label" style="width:100%;margin-bottom:4px;">预设弹幕</div>
+        <button class="preset-btn" onclick="presetDM('讲讲 AI 做 PPT 怎么接直播')">AI做PPT接直播</button>
+        <button class="preset-btn" onclick="presetDM('这个系统用什么技术栈')">技术栈是什么</button>
+        <button class="preset-btn" onclick="presetDM('能不能自动生成梗图')">自动生成梗图</button>
+        <button class="preset-btn" onclick="presetDM('龙虾是怎么做决策的')">龙虾决策机制</button>
+        <button class="preset-btn" onclick="presetDM('演讲风格能调吗')">风格调节</button>
+        <button class="preset-btn" onclick="presetDM('弹幕怎么变成演讲内容')">弹幕→演讲</button>
+        <button class="preset-btn" onclick="presetDM('来个段子')">来个段子</button>
+        <button class="preset-btn" onclick="presetDM('太长不看 总结一下')">太长不看</button>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:0.8rem;color:var(--gray-500);margin-bottom:8px;">弹幕缓冲区 (<span id="dm-count">0</span> 条)</div>
+      <div class="log-area" id="dm-log" style="max-height:220px;"></div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- 龙虾决策层 -->
+  <div class="section-label">03 / 龙虾决策</div>
+  <div style="margin-bottom:24px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <span style="font-size:0.85rem;color:var(--dark);">候选话题</span>
+      <button class="btn small" onclick="manualCluster()">手动聚类</button>
+      <span style="font-size:0.72rem;color:var(--gray-500);">弹幕满3条 + 间隔30秒自动聚类</span>
+    </div>
+    <div id="topic-list" style="display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:0.8rem;color:var(--gray-300);padding:16px;border:1px dashed var(--gray-100);text-align:center;">
+        等待弹幕聚类...
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- 提纲编辑器 -->
+  <div class="section-label">04 / 提纲编辑器</div>
+  <div style="margin-bottom:24px;">
+    <input id="outline-title" placeholder="演讲主标题" value="AI 直播里怎么让龙虾自动组织演讲">
+    <div class="grid-2" style="margin-bottom:12px;">
+      <input id="outline-goal" placeholder="目标/风格" value="回答观众问题并带一点幽默感">
+      <input id="outline-audience" placeholder="目标受众" value="直播间普通观众">
+    </div>
+    <div class="outline-editor" id="sections-editor">
+      <!-- 动态生成 -->
+    </div>
+    <div class="btn-row">
+      <button class="btn small" onclick="addSection()">+ 添加段落</button>
+      <button class="btn primary" onclick="sendOutline()">发送提纲到 PPT Show</button>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- 命令日志 -->
+  <div class="section-label">05 / 命令日志</div>
+  <div class="log-area" id="cmd-log" style="margin-bottom:48px;"></div>
+</div>
+
+<script>
+const API = 'http://localhost:8098';
+let sseSource = null;
+
+// ===== 状态检查 =====
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    const d = await r.json();
+    setLight('light-llm', d.status === 'ok');
+    setLight('light-comfyui', d.comfyui);
+    setLight('light-tts', d.tts);
+    log('api', `健康检查: LLM=${d.status}, ComfyUI=${d.comfyui}, TTS=${d.tts}`);
+  } catch(e) {
+    setLight('light-llm', false);
+    log('error', '无法连接 LLM 服务 (8098)');
+  }
+  // 检查 SSE
+  try {
+    const r = await fetch(API + '/api/status');
+    const d = await r.json();
+    setLight('light-sse', true);
+    document.getElementById('session-info').textContent =
+      `模式: ${d.session.mode} | 弹幕: ${d.danmaku_count} | 订阅者: ${d.subscribers}`;
+  } catch(e) {
+    setLight('light-sse', false);
+  }
+}
+
+function setLight(id, ok) {
+  const el = document.getElementById(id);
+  if (el) { el.className = 'status-light ' + (ok ? 'ok' : 'off'); }
+}
+
+// ===== 会话控制 =====
+async function startSession() {
+  const mode = document.getElementById('sel-mode').value;
+  try {
+    const r = await fetch(API + '/api/session/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ mode })
+    });
+    const d = await r.json();
+    log('api', `会话已启动: mode=${mode}`);
+    checkHealth();
+  } catch(e) {
+    log('error', '启动会话失败: ' + e.message);
+  }
+}
+
+async function interruptSession() {
+  try {
+    await fetch(API + '/api/interrupt', { method: 'POST', headers: {'Content-Type': 'application/json'} });
+    log('api', '已发送中断指令');
+  } catch(e) {
+    log('error', '中断失败: ' + e.message);
+  }
+}
+
+// ===== 弹幕 =====
+function presetDM(text) {
+  document.getElementById('dm-text').value = text;
+}
+
+async function sendDanmaku() {
+  const user = document.getElementById('dm-user').value.trim() || '匿名';
+  const text = document.getElementById('dm-text').value.trim();
+  if (!text) return;
+  try {
+    const r = await fetch(API + '/api/danmaku', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user, text, platform: 'local' })
+    });
+    const d = await r.json();
+    document.getElementById('dm-count').textContent = d.buffer_count || 0;
+    addDmLog(user, text);
+    document.getElementById('dm-text').value = '';
+    document.getElementById('dm-text').focus();
+  } catch(e) {
+    log('error', '发送弹幕失败: ' + e.message);
+  }
+}
+
+async function batchDanmaku() {
+  const samples = [
+    { user: '观众A', text: '讲讲 AI 做 PPT 怎么接直播' },
+    { user: '观众B', text: '这套系统是什么技术栈做的' },
+    { user: '观众C', text: 'AI 做 PPT 能对接直播吗' },
+    { user: '观众D', text: '龙虾是什么东西' },
+    { user: '观众E', text: '怎么让 AI 自动组织演讲' },
+    { user: '观众F', text: 'AI PPT 接直播 +1' },
+    { user: '观众G', text: '来个段子' },
+    { user: '观众H', text: '梗图太好笑了' },
+  ];
+  for (const s of samples) {
+    await fetch(API + '/api/danmaku', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ ...s, platform: 'local' })
+    }).catch(() => {});
+    addDmLog(s.user, s.text);
+    await new Promise(r => setTimeout(r, 300 + Math.random() * 500));
+  }
+  log('api', `批量弹幕已发送 (${samples.length} 条)`);
+  checkHealth();
+}
+
+function addDmLog(user, text) {
+  const area = document.getElementById('dm-log');
+  const div = document.createElement('div');
+  div.className = 'log-item';
+  const now = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  div.innerHTML = `<span class="log-time">${now}</span><span style="color:var(--warm);font-size:0.78rem;">${user}</span><span style="font-size:0.78rem;">${text}</span>`;
+  area.prepend(div);
+}
+
+// ===== 提纲 =====
+const defaultSections = [
+  { title: '先说这套系统在干嘛', bullets: '弹幕进来\n龙虾筛选\nPPT自动生成' },
+  { title: '为什么不能直接让 AI 胡讲', bullets: '会跑偏\n会重复\n会失控' },
+  { title: '怎么一步步接起来', bullets: '先接单平台\n再做聚类\n最后自动触发' },
+];
+
+function renderSections(sections) {
+  const ed = document.getElementById('sections-editor');
+  ed.innerHTML = '';
+  sections.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'section-row';
+    row.innerHTML = `
+      <span class="section-num">0${i+1}</span>
+      <input class="sec-title" placeholder="段落标题" value="${s.title || ''}">
+      <textarea class="sec-bullets" placeholder="要点（每行一条）">${s.bullets || ''}</textarea>
+      <button class="btn small" onclick="this.parentElement.remove()" style="flex-shrink:0;">×</button>
+    `;
+    ed.appendChild(row);
+  });
+}
+
+function addSection() {
+  const ed = document.getElementById('sections-editor');
+  const i = ed.children.length;
+  const row = document.createElement('div');
+  row.className = 'section-row';
+  row.innerHTML = `
+    <span class="section-num">0${i+1}</span>
+    <input class="sec-title" placeholder="段落标题">
+    <textarea class="sec-bullets" placeholder="要点（每行一条）"></textarea>
+    <button class="btn small" onclick="this.parentElement.remove()" style="flex-shrink:0;">×</button>
+  `;
+  ed.appendChild(row);
+}
+
+function collectOutline() {
+  const sections = [];
+  document.querySelectorAll('.section-row').forEach(row => {
+    const title = row.querySelector('.sec-title').value.trim();
+    const bulletsRaw = row.querySelector('.sec-bullets').value.trim();
+    const bullets = bulletsRaw ? bulletsRaw.split('\n').map(b => b.trim()).filter(Boolean) : [];
+    if (title) sections.push({ title, bullets });
+  });
+  return {
+    title: document.getElementById('outline-title').value.trim(),
+    goal: document.getElementById('outline-goal').value.trim(),
+    audience: document.getElementById('outline-audience').value.trim(),
+    tone: '轻松、像聊天、少术语',
+    sections,
+  };
+}
+
+async function sendOutline() {
+  const outline = collectOutline();
+  if (!outline.sections.length) {
+    log('error', '提纲至少需要一个段落');
+    return;
+  }
+  try {
+    const r = await fetch(API + '/api/outline/set', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ outline })
+    });
+    const d = await r.json();
+    log('api', `提纲已发送: ${outline.sections.length} 个段落`);
+  } catch(e) {
+    log('error', '发送提纲失败: ' + e.message);
+  }
+}
+
+async function sendQuickOutline() {
+  // 快速发送预设提纲
+  renderSections(defaultSections);
+  document.getElementById('outline-title').value = 'AI 直播里怎么让龙虾自动组织演讲';
+  document.getElementById('outline-goal').value = '回答观众问题并带一点幽默感';
+  document.getElementById('outline-audience').value = '直播间普通观众';
+  await sendOutline();
+}
+
+// ===== 生成 & 语音 =====
+async function triggerGenerate() {
+  try {
+    const r = await fetch(API + '/api/slide/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({})
+    });
+    log('api', '已触发内容生成');
+  } catch(e) {
+    log('error', '触发生成失败: ' + e.message);
+  }
+}
+
+async function triggerSpeak() {
+  try {
+    await fetch(API + '/api/speak/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: '各位直播间的朋友大家好，今天我们来聊聊 AI 怎么接直播' })
+    });
+    log('api', '已触发 TTS 语音');
+  } catch(e) {
+    log('error', '触发语音失败: ' + e.message);
+  }
+}
+
+async function switchMode(mode) {
+  try {
+    await fetch(API + '/api/mode/set', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ mode })
+    });
+    log('api', `已切换模式: ${mode}`);
+  } catch(e) {
+    log('error', '切换模式失败: ' + e.message);
+  }
+}
+
+// ===== SSE 订阅命令流 =====
+function connectSSE() {
+  if (sseSource) { try { sseSource.close(); } catch(e){} }
+  const es = new EventSource(API + '/api/commands');
+  sseSource = es;
+
+  es.onopen = () => {
+    setLight('light-sse', true);
+    log('cmd', 'SSE 命令流已连接');
+  };
+
+  es.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'connected') {
+        log('cmd', '已同步会话状态');
+      } else if (msg.type === 'danmaku' && msg.data) {
+        // 弹幕消息直接显示到弹幕日志
+        addDmLog(msg.data.user || '匿名', msg.data.text || '');
+        const countEl = document.getElementById('dm-count');
+        countEl.textContent = parseInt(countEl.textContent || 0) + 1;
+      } else if (msg.type === 'topic_candidates') {
+        log('cmd', `聚类完成，${msg.data.length} 个候选话题`);
+        renderTopicCandidates(msg.data);
+      } else if (msg.type === 'topic_decided') {
+        log('cmd', `话题已选定: ${msg.data.title}`);
+      } else if (msg.type === 'outline_set') {
+        log('cmd', `提纲已推送到 PPT Show: ${msg.data.title || ''}`);
+      } else if (msg.type === 'bilibili_connected') {
+        log('cmd', `B站弹幕已连接房间 ${msg.data.room_id}`);
+      } else {
+        log('cmd', `[${msg.type}] ${JSON.stringify(msg.data || {}).slice(0, 120)}`);
+      }
+    } catch(e) {}
+  };
+
+  es.onerror = () => {
+    setLight('light-sse', false);
+    es.close();
+    setTimeout(connectSSE, 5000);
+  };
+}
+
+// ===== 日志 =====
+function log(type, msg) {
+  const area = document.getElementById('cmd-log');
+  const div = document.createElement('div');
+  div.className = 'log-item';
+  const now = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  div.innerHTML = `<span class="log-time">${now}</span><span class="log-type ${type}">${type.toUpperCase()}</span><span>${msg}</span>`;
+  area.prepend(div);
+  // 保留最近100条
+  while (area.children.length > 100) area.lastChild.remove();
+}
+
+// ===== 龙虾决策层 =====
+async function manualCluster() {
+  try {
+    const r = await fetch(API + '/api/topics/cluster', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'}
+    });
+    const d = await r.json();
+    if (d.ok) {
+      log('api', `手动聚类已触发，分析 ${d.danmaku_count} 条弹幕`);
+    } else {
+      log('error', d.error || '聚类失败');
+    }
+  } catch(e) {
+    log('error', '聚类请求失败: ' + e.message);
+  }
+}
+
+function renderTopicCandidates(topics) {
+  const container = document.getElementById('topic-list');
+  if (!topics || !topics.length) {
+    container.innerHTML = '<div style="font-size:0.8rem;color:var(--gray-300);padding:16px;border:1px dashed var(--gray-100);text-align:center;">暂无候选话题</div>';
+    return;
+  }
+  container.innerHTML = topics.map((t, i) => `
+    <div class="card" style="padding:16px;display:flex;align-items:center;gap:16px;cursor:pointer;" onclick="decideTopic('${t.id}')">
+      <div style="font-family:'Noto Serif SC',serif;font-size:1.8rem;color:var(--warm);opacity:0.3;width:40px;text-align:center;flex-shrink:0;">${i + 1}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:0.9rem;color:var(--black);margin-bottom:4px;">${t.title}</div>
+        <div style="font-size:0.75rem;color:var(--gray-500);">${t.summary || ''}</div>
+        ${t.related_users ? `<div style="font-size:0.68rem;color:var(--gray-300);margin-top:4px;">@${t.related_users.join(' @')}</div>` : ''}
+      </div>
+      <div style="text-align:center;flex-shrink:0;">
+        <div style="font-family:'Noto Serif SC',serif;font-size:1.2rem;color:${t.heat >= 7 ? 'var(--warm)' : 'var(--gray-500)'};">${t.heat}</div>
+        <div style="font-size:0.6rem;letter-spacing:0.2em;color:var(--gray-300);">HEAT</div>
+      </div>
+      <button class="btn small primary" onclick="event.stopPropagation();decideTopic('${t.id}')" style="flex-shrink:0;">选这个</button>
+    </div>
+  `).join('');
+}
+
+async function decideTopic(topicId) {
+  try {
+    const r = await fetch(API + '/api/topics/decide', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        topic_id: topicId,
+        goal: document.getElementById('outline-goal').value.trim(),
+        audience: document.getElementById('outline-audience').value.trim(),
+      })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      log('cmd', `龙虾已选择话题: ${d.topic.title} → 正在生成提纲...`);
+      // 标记已选择
+      document.querySelectorAll('#topic-list .card').forEach(el => {
+        el.style.opacity = '0.3';
+      });
+    } else {
+      log('error', d.error || '决策失败');
+    }
+  } catch(e) {
+    log('error', '决策请求失败: ' + e.message);
+  }
+}
+
+// ===== B站弹幕控制 =====
+let biliConnected = false;
+
+async function toggleBilibili() {
+  if (biliConnected) {
+    // 断开
+    try {
+      await fetch(API + '/api/bilibili/stop', { method: 'POST', headers: {'Content-Type': 'application/json'} });
+      biliConnected = false;
+      document.getElementById('btn-bili').textContent = '连接';
+      document.getElementById('btn-bili').className = 'btn primary';
+      document.getElementById('bili-status').textContent = '已断开';
+      setLight('light-bili', false);
+      log('api', 'B站弹幕已断开');
+    } catch(e) {
+      log('error', '断开失败: ' + e.message);
+    }
+  } else {
+    // 连接
+    const roomId = document.getElementById('bili-room').value.trim();
+    if (!roomId) {
+      log('error', '请输入B站直播间房间号');
+      return;
+    }
+    try {
+      const r = await fetch(API + '/api/bilibili/start', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ room_id: parseInt(roomId) })
+      });
+      const d = await r.json();
+      if (d.ok) {
+        biliConnected = true;
+        document.getElementById('btn-bili').textContent = '断开';
+        document.getElementById('btn-bili').className = 'btn';
+        document.getElementById('bili-status').textContent = `已连接房间 ${d.room_id}`;
+        document.getElementById('bili-status').style.color = '#4a9';
+        setLight('light-bili', true);
+        log('api', `B站弹幕已连接房间 ${d.room_id}`);
+        // 启动状态轮询
+        startBiliStatsPoller();
+      } else {
+        log('error', 'B站连接失败: ' + (d.error || '未知错误'));
+      }
+    } catch(e) {
+      log('error', 'B站连接失败: ' + e.message);
+    }
+  }
+}
+
+let biliStatsTimer = null;
+function startBiliStatsPoller() {
+  if (biliStatsTimer) clearInterval(biliStatsTimer);
+  biliStatsTimer = setInterval(async () => {
+    try {
+      const r = await fetch(API + '/api/bilibili/status');
+      const d = await r.json();
+      if (d.running) {
+        const s = d.stats || {};
+        document.getElementById('bili-stats').textContent =
+          `弹幕: ${s.total || 0} | 礼物: ${s.gift || 0} | SC: ${s.sc || 0}`;
+        setLight('light-bili', true);
+      } else {
+        biliConnected = false;
+        document.getElementById('btn-bili').textContent = '连接';
+        document.getElementById('btn-bili').className = 'btn primary';
+        document.getElementById('bili-status').textContent = '已断开';
+        document.getElementById('bili-status').style.color = 'var(--gray-500)';
+        setLight('light-bili', false);
+        clearInterval(biliStatsTimer);
+      }
+    } catch(e) {}
+  }, 5000);
+}
+
+// ===== 初始化 =====
+renderSections(defaultSections);
+checkHealth();
+connectSSE();
+</script>
+</body>
+</html>

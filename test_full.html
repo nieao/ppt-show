@@ -914,9 +914,9 @@
       <span class="page-info" id="pageInfo">0 / 0</span>
       <button class="page-btn" onclick="nextOutline()">&rarr;</button>
       <span style="margin-left:auto;display:flex;align-items:center;gap:8px">
-        <span class="rec-label" id="recStatus" style="font-size:0.68rem;color:rgba(250,250,250,0.35)">就绪</span>
+        <span class="rec-label" id="recStatus" style="font-size:0.68rem;color:rgba(250,250,250,0.35)">识别已关</span>
         <span class="rec-time" id="recTime" style="visibility:hidden;font-family:'Noto Serif SC',serif;font-size:0.72rem;color:var(--warm)">00:00</span>
-        <button class="rec-btn" id="recordBtn"><div class="rdot"></div></button>
+        <button class="rec-btn" id="recordBtn" style="opacity:0.25;pointer-events:none"><div class="rdot"></div></button>
       </span>
     </div>
   </div>
@@ -959,6 +959,7 @@
       <span class="tb-i"><span class="tb-d" id="llmDot"></span>LLM</span>
       <span class="tb-i"><span class="tb-d" id="stbDot"></span>备选</span>
       <span class="tb-i"><span class="tb-d" id="comfyDot"></span>ComfyUI</span>
+      <span class="tb-i"><span class="tb-d" id="ttsDot"></span>TTS</span>
     </div>
     <div class="tbm-mode" id="tbmMode">
       <button class="tbm-mode-btn active" data-smode="speech" onclick="setSystemMode('speech');updateTbmMode()">演讲</button>
@@ -971,6 +972,8 @@
     <div class="tbm-actions">
       <button class="tb-b" id="expandBtn" onclick="toggleRightExpand();toggleToolbarMenu()">放大右栏</button>
       <button class="tb-b" onclick="openGallery();toggleToolbarMenu()">梗图墙</button>
+      <button class="tb-b" id="asrBtn" onclick="toggleASR()">识别：关</button>
+      <button class="tb-b" id="ttsBtn" onclick="toggleTTS()">朗读：开</button>
       <button class="tb-b" onclick="exportHTML();toggleToolbarMenu()">导出HTML</button>
       <button class="tb-b" onclick="exportMD();toggleToolbarMenu()">导出MD</button>
       <button class="tb-b" id="demoBtn" onclick="startDemo();toggleToolbarMenu()">演示</button>
@@ -1175,9 +1178,119 @@ document.getElementById('outlineTitle').addEventListener('dblclick', () => {
   });
 });
 
-function goOutline(i) { outlineIndex = i; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); }
-function prevOutline() { if (outlineIndex > 0) { outlineIndex--; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); } }
-function nextOutline() { if (outlineIndex < outlineItems.length - 1) { outlineIndex++; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); } }
+function goOutline(i) { outlineIndex = i; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); autoSpeakSlide(i); }
+function prevOutline() { if (outlineIndex > 0) { outlineIndex--; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); autoSpeakSlide(outlineIndex); } }
+function nextOutline() { if (outlineIndex < outlineItems.length - 1) { outlineIndex++; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); autoSpeakSlide(outlineIndex); } }
+
+function autoSpeakSlide(idx) {
+  // 翻页时自动朗读当前页内容
+  if (!ttsEnabled) { console.log('[autoSpeak] TTS未开启'); return; }
+  const title = outlineItems[idx];
+  if (!title) { console.log('[autoSpeak] 无标题, idx=', idx); return; }
+  console.log(`[autoSpeak] 页${idx}: "${title}"`);
+
+  // 优先级1：远控提纲的 speech 字段
+  const outline = window._remoteOutline;
+  if (outline && outline.sections && outline.sections[idx]) {
+    const sec = outline.sections[idx];
+    if (sec.speech) {
+      console.log('[autoSpeak] 使用 speech:', sec.speech.substring(0, 30));
+      speakText(sec.speech);
+      return;
+    }
+    if (sec.bullets && sec.bullets.length > 0) {
+      const txt = sec.bullets.join('。');
+      console.log('[autoSpeak] 使用 bullets:', txt.substring(0, 30));
+      speakText(txt);
+      return;
+    }
+  }
+
+  // 优先级2：演讲稿缓存（专门为朗读生成的长文本）
+  if (_speechCache[title]) {
+    console.log('[autoSpeak] 使用演讲稿缓存');
+    speakText(_speechCache[title]);
+    return;
+  }
+
+  // 优先级3：AI 内容历史（只用长于40字的内容，短金句不适合朗读）
+  if (titleContents[title] && titleContents[title].length > 0) {
+    const lastContent = titleContents[title][titleContents[title].length - 1];
+    if (lastContent.length > 40) {
+      console.log('[autoSpeak] 使用 titleContents');
+      speakText(lastContent);
+      return;
+    }
+  }
+
+  // 优先级4：用 LLM 即时生成一段演讲稿再朗读
+  console.log('[autoSpeak] 生成演讲稿...');
+  _generateAndSpeak(title, idx);
+}
+
+// 演讲稿缓存（独立于 standbyCache 的金句缓存）
+const _speechCache = {};
+let _speechGenerating = new Set();
+
+async function _generateAndSpeak(title, idx) {
+  // 如果已有缓存，直接用
+  if (_speechCache[title]) {
+    speakText(_speechCache[title]);
+    return;
+  }
+  // 防止重复生成
+  if (_speechGenerating.has(title)) {
+    speakText(title);
+    return;
+  }
+  _speechGenerating.add(title);
+
+  try {
+    const knowledge = document.getElementById('knowledge')?.value || '';
+    // 专门用 roast(汇总) tone 生成较长内容，而不是 easy(金句)
+    const res = await fetch(`${LLM_URL}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: title,
+        transcript: `你正在做一场直播演讲，当前主题是"${title}"。请生成一段80-150字的演讲话术，口语化，像主播对着观众聊天说话，自然过渡，有开场有收尾。不要用任何格式符号。`,
+        knowledge: knowledge,
+        tone: 'roast',
+        provider: currentProvider,
+        level: currentLevel,
+        system_mode: currentSystemMode,
+      }),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let fullText = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const line of dec.decode(value).split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.text) fullText += d.text;
+          if (d.done) break;
+        } catch(e) {}
+      }
+    }
+    fullText = fullText.trim();
+    if (fullText && fullText.length > 10) {
+      _speechCache[title] = fullText;
+      // 朗读
+      speakText(fullText);
+    } else {
+      speakText(title);
+    }
+  } catch(e) {
+    console.error('[autoSpeak] 生成失败:', e);
+    speakText(title);
+  } finally {
+    _speechGenerating.delete(title);
+  }
+}
 
 // 切换大纲时提前生成梗图（快速模式）
 async function pregenMemeForTitle() {
@@ -1359,7 +1472,8 @@ async function chk() {
     document.getElementById('llmDot').className = 'tb-d ok';
     comfyuiAvailable = d.comfyui === true;
     document.getElementById('comfyDot').className = comfyuiAvailable ? 'tb-d ok' : 'tb-d err';
-  } catch { document.getElementById('llmDot').className = 'tb-d err'; document.getElementById('comfyDot').className = 'tb-d err'; }
+    document.getElementById('ttsDot').className = d.tts === true ? 'tb-d ok' : 'tb-d err';
+  } catch { document.getElementById('llmDot').className = 'tb-d err'; document.getElementById('comfyDot').className = 'tb-d err'; document.getElementById('ttsDot').className = 'tb-d err'; }
   // 备选状态
   const curTitle = outlineItems[outlineIndex];
   if (curTitle && standbyCache[curTitle]) document.getElementById('stbDot').className = 'tb-d ok';
@@ -1405,7 +1519,10 @@ const rBtn = document.getElementById('recordBtn');
 const rStat = document.getElementById('recStatus');
 const rTime = document.getElementById('recTime');
 
-rBtn.addEventListener('click', () => { if (!recording) startRec(); else stopRec(); });
+rBtn.addEventListener('click', () => {
+  if (!asrEnabled) return;  // ASR 未开启，忽略点击
+  if (!recording) startRec(); else stopRec();
+});
 
 async function startRec() {
   try {
@@ -1885,7 +2002,7 @@ function exportMD() {
       const transcripts = titleTranscripts[title] || [];
       if (transcripts.length > 0) {
         md += `### 演讲内容\n\n`;
-        transcripts.forEach(t => { md += `${t}\n\n`; });
+        transcripts.forEach(t => { md += `${filterExportText(t)}\n\n`; });
       }
 
       // AI 生成内容
@@ -1893,7 +2010,8 @@ function exportMD() {
       if (contents.length > 0) {
         md += `### AI 补充\n\n`;
         contents.forEach(c => {
-          if (c.trim()) md += `${c}\n\n`;
+          const filtered = filterExportText(c);
+          if (filtered.trim()) md += `${filtered}\n\n`;
         });
       }
 
@@ -1931,13 +2049,13 @@ function exportHTML() {
       if (transcripts.length > 0) {
         transcriptHTML = `<div class="section-sub">
           <div class="sub-label">TRANSCRIPT / 演讲转写</div>
-          ${transcripts.map(t => `<p class="transcript-text">${escapeHTML(t)}</p>`).join('')}
+          ${transcripts.map(t => `<p class="transcript-text">${escapeHTML(filterExportText(t))}</p>`).join('')}
         </div>`;
       }
 
       let contentHTML = '';
       if (contents.length > 0) {
-        const validContents = contents.filter(c => c.trim());
+        const validContents = contents.map(c => filterExportText(c)).filter(c => c.trim());
         if (validContents.length > 0) {
           contentHTML = `<div class="section-sub">
             <div class="sub-label">AI INSIGHT / AI 补充</div>
@@ -2329,6 +2447,200 @@ function setProvider(prov) {
 // 兼容旧调用
 function toggleProvider() { setProvider(currentProvider === 'cloud' ? 'local' : 'cloud'); }
 
+// ===== ASR 语音识别开关 =====
+let asrEnabled = false;
+
+function toggleASR() {
+  asrEnabled = !asrEnabled;
+  const btn = document.getElementById('asrBtn');
+  if (btn) btn.textContent = asrEnabled ? '识别：开' : '识别：关';
+  console.log(`[ASR] ${asrEnabled ? '开启' : '关闭'}`);
+
+  if (!asrEnabled && recording) {
+    // 关闭 ASR 时停止录音
+    stopRec();
+  }
+
+  // 更新录音按钮外观
+  const rBtn = document.getElementById('recordBtn');
+  if (rBtn) {
+    rBtn.style.opacity = asrEnabled ? '1' : '0.25';
+    rBtn.style.pointerEvents = asrEnabled ? 'auto' : 'none';
+  }
+  const rStat = document.getElementById('recStatus');
+  if (rStat) rStat.textContent = asrEnabled ? '就绪' : '识别已关';
+}
+
+// ===== TTS 语音播放 =====
+let ttsEnabled = true;   // 默认开启朗读
+let ttsQueue = [];
+let ttsSpeaking = false;
+let _autoSpeakMode = true;  // 连续演讲模式：一页读完自动翻下一页
+
+// 音频上下文解锁（解决浏览器 autoplay 限制）
+let _audioUnlocked = false;
+let _audioCtxTTS = null;
+
+function _unlockAudio() {
+  if (_audioUnlocked) return;
+  // 创建 AudioContext 解锁音频播放
+  _audioCtxTTS = new (window.AudioContext || window.webkitAudioContext)();
+  // 播放一个空 buffer 彻底解锁
+  const buf = _audioCtxTTS.createBuffer(1, 1, 22050);
+  const src = _audioCtxTTS.createBufferSource();
+  src.buffer = buf;
+  src.connect(_audioCtxTTS.destination);
+  src.start(0);
+  _audioUnlocked = true;
+  console.log('[TTS] 音频已解锁');
+}
+
+function toggleTTS() {
+  // 用户点击时立即解锁音频
+  _unlockAudio();
+
+  ttsEnabled = !ttsEnabled;
+  const btn = document.getElementById('ttsBtn');
+  if (btn) btn.textContent = ttsEnabled ? '朗读：开' : '朗读：关';
+  console.log(`[TTS] ${ttsEnabled ? '开启' : '关闭'}`);
+  if (ttsEnabled) {
+    // 开启朗读时，立即读当前页
+    autoSpeakSlide(outlineIndex >= 0 ? outlineIndex : 0);
+  } else {
+    // 关闭时清空队列、停止当前播放
+    ttsQueue = [];
+    ttsSpeaking = false;
+    _ttsBlobCache.clear();
+    if (_currentAudio) {
+      try { _currentAudio.pause(); } catch(e) {}
+      _currentAudio = null;
+    }
+  }
+}
+
+async function speakText(text) {
+  if (!ttsEnabled || !text || text.length < 2) return;
+  // 按句号/问号/感叹号/分号拆分成短句，逐句入队
+  const sentences = text
+    .replace(/([。！？；\n])/g, '$1|SPLIT|')
+    .split('|SPLIT|')
+    .map(s => s.trim())
+    .filter(s => s.length >= 2);
+  if (sentences.length === 0) {
+    ttsQueue.push(text.substring(0, 200));
+  } else {
+    // 相邻短句合并，每段不超过 80 字（TTS 效果最佳区间）
+    let buf = '';
+    for (const s of sentences) {
+      if (buf.length + s.length > 80) {
+        if (buf) ttsQueue.push(buf);
+        buf = s;
+      } else {
+        buf += s;
+      }
+    }
+    if (buf) ttsQueue.push(buf);
+  }
+  _prefetchQueue();  // 入队时立即开始预加载
+  if (!ttsSpeaking) processQueue();
+}
+
+// 预加载缓存：text → Blob，播放时提前请求后续句子
+const _ttsBlobCache = new Map();  // text → Promise<Blob>
+let _currentAudio = null;
+
+function _ensureBlobCached(text) {
+  // 确保某句话的音频已在请求/缓存中
+  if (_ttsBlobCache.has(text)) return _ttsBlobCache.get(text);
+  const p = fetch(`${LLM_URL}/speak`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  }).then(r => r.ok ? r.blob() : null).catch(() => null);
+  _ttsBlobCache.set(text, p);
+  // 缓存最多保留20条
+  if (_ttsBlobCache.size > 20) {
+    const firstKey = _ttsBlobCache.keys().next().value;
+    _ttsBlobCache.delete(firstKey);
+  }
+  return p;
+}
+
+function _prefetchQueue() {
+  // 预加载队列前3句
+  for (let i = 0; i < Math.min(3, ttsQueue.length); i++) {
+    _ensureBlobCached(ttsQueue[i]);
+  }
+}
+
+async function processQueue() {
+  if (ttsQueue.length === 0) {
+    ttsSpeaking = false;
+    // 队列空了 → 自动翻下一页继续讲
+    if (ttsEnabled && _autoSpeakMode && outlineIndex < outlineItems.length - 1) {
+      setTimeout(() => {
+        if (ttsEnabled && _autoSpeakMode) nextOutline();
+      }, 500);
+    }
+    return;
+  }
+  ttsSpeaking = true;
+  const text = ttsQueue.shift();
+
+  // 立即预加载队列里后续几句
+  _prefetchQueue();
+
+  try {
+    console.log(`[TTS] 播放: ${text.substring(0, 30)}...`);
+    addTLine(text);
+
+    // 从缓存获取音频（可能已经预加载好了）
+    const blob = await _ensureBlobCached(text);
+    if (!blob) { console.error('[TTS] 音频获取失败'); processQueue(); return; }
+
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    _currentAudio = audio;
+
+    audio.onended = () => {
+      URL.revokeObjectURL(url);
+      _currentAudio = null;
+      processQueue();
+    };
+    audio.onerror = () => {
+      URL.revokeObjectURL(url);
+      _currentAudio = null;
+      processQueue();
+    };
+
+    audio.play().catch(e => {
+      console.error('[TTS] 播放被阻止:', e);
+      _currentAudio = null;
+      processQueue();
+    });
+  } catch (e) {
+    console.error('[TTS] 异常:', e);
+    processQueue();
+  }
+}
+
+// ===== 导出敏感词过滤 =====
+const EXPORT_FILTER_WORDS = [
+  /INSTRUCTION:.*$/gim, /Output ONLY.*$/gim, /NO emoji.*$/gim,
+  /system[_\s]?prompt/gi, /请严格按.*?JSON.*$/gim,
+  /\bollama\b/gi, /\bComfyUI\b/gi, /\bclaude\b/gi, /\bqwen\b/gi, /\bFlux\b/gi,
+  /localhost:\d+/g, /https?:\/\/\S+/g, /api[_\s]?key/gi, /prompt_id/gi,
+  /checkpoint/gi, /workflow/gi, /max_tokens/gi, /temperature/gi,
+  /num_predict/gi, /system_mode/gi, /\bprovider\b/gi,
+];
+
+function filterExportText(text) {
+  if (!text) return text;
+  let result = text;
+  EXPORT_FILTER_WORDS.forEach(pat => { result = result.replace(pat, ''); });
+  return result.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // ===== 自动演示模式 =====
 // URL 加 ?demo 参数自动启动演示
 const DEMO_OUTLINE = [
@@ -2479,9 +2791,17 @@ async function runDemo() {
     for (let i = 0; i < lines.length; i++) {
       addTLine(lines[i]);
       batch.push(lines[i]);
-      await sleep(lines[i].length * 200 + 500 + Math.random() * 800);
 
-      // 每 4 句或最后一句触发金句
+      // TTS 朗读左下角转写文字（流式入队不等待，播放连续不断）
+      if (ttsEnabled) {
+        speakText(lines[i]);
+        // 短暂等待让 UI 更新，不等播放完
+        await sleep(300);
+      } else {
+        await sleep(lines[i].length * 200 + 500 + Math.random() * 800);
+      }
+
+      // 每 6 句或最后一句触发 AI 生成
       if (batch.length >= 6 || i === lines.length - 1) {
         const batchText = batch.join('');
         const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
@@ -2909,6 +3229,11 @@ genAI = async function(transcript, contextText) {
   if (curLabel && generatedText) {
     triggerMemeGeneration(transcript, generatedText, curLabel, idx);
   }
+
+  // TTS 语音播放
+  if (ttsEnabled && generatedText) {
+    speakText(generatedText);
+  }
 };
 
 // ===== 难度级别滑条交互 =====
@@ -3145,6 +3470,168 @@ renderOutline = function() {
 
 syncHW();
 renderSchemaList();
+
+// ===== 远控 SSE 订阅（龙虾/OpenClaw 对接）=====
+let _remoteSSE = null;
+let _remoteConnected = false;
+
+function connectRemoteSSE() {
+  if (_remoteSSE) { try { _remoteSSE.close(); } catch(e){} }
+  const es = new EventSource(LLM_URL + '/api/commands');
+  _remoteSSE = es;
+
+  es.onopen = () => {
+    _remoteConnected = true;
+    console.log('[远控] SSE 已连接');
+  };
+
+  es.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      handleRemoteCmd(msg);
+    } catch(e) {
+      // 心跳或非JSON忽略
+    }
+  };
+
+  es.onerror = () => {
+    _remoteConnected = false;
+    console.log('[远控] SSE 断开，5秒后重连');
+    es.close();
+    setTimeout(connectRemoteSSE, 5000);
+  };
+}
+
+function handleRemoteCmd(msg) {
+  const type = msg.type;
+  const data = msg.data || {};
+  console.log('[远控] 收到指令:', type, data);
+
+  switch (type) {
+    case 'connected':
+      // 初始连接，可用 msg.session 同步状态
+      break;
+
+    case 'session_start':
+      // 重置UI，开始新会话
+      outlineItems = [];
+      outlineIndex = -1;
+      renderOutline();
+      document.getElementById('ai-text').innerHTML = '';
+      if (data.system_mode && data.system_mode !== currentSystemMode) {
+        setSystemMode(data.system_mode);
+      }
+      break;
+
+    case 'outline_set':
+      // 龙虾发来结构化提纲 → 加载到大纲
+      if (data.sections && data.sections.length > 0) {
+        // 清空旧大纲
+        outlineItems = [];
+        // 设置主标题（如果有副标题用 — 连接）
+        const mainTitle = data.title || '';
+        const goal = data.goal || '';
+        // 将 sections 映射为大纲条目
+        data.sections.forEach((sec, i) => {
+          outlineItems.push(sec.title || `段落${i+1}`);
+        });
+        // 存储完整提纲供后续使用
+        window._remoteOutline = data;
+        // 渲染并跳到第一页
+        outlineIndex = 0;
+        renderOutline();
+        // 如果有知识库内容，填入 sections 的 bullets
+        if (data.sections[0] && data.sections[0].bullets) {
+          const kb = document.getElementById('knowledge');
+          if (kb && !kb.value.trim()) {
+            // 将第一段的 bullets 作为知识库参考
+            const allBullets = data.sections.flatMap(s => s.bullets || []);
+            kb.value = allBullets.join('\n');
+          }
+        }
+        // 预生成梗图和备用内容
+        pregenStandby();
+        pregenMemeForTitle();
+        // 自动朗读第一页演讲稿
+        autoSpeakSlide(0);
+      }
+      break;
+
+    case 'slide_goto':
+      // 跳转到指定页
+      if (typeof data.index === 'number' && data.index >= 0 && data.index < outlineItems.length) {
+        goOutline(data.index);
+      }
+      break;
+
+    case 'mode_set':
+      // 切换模式
+      if (data.system_mode && data.system_mode !== currentSystemMode) {
+        setSystemMode(data.system_mode);
+      }
+      if (data.tone) {
+        setTone(data.tone);
+      }
+      if (data.provider) {
+        setProvider(data.provider);
+      }
+      break;
+
+    case 'speak':
+      // 触发 TTS
+      if (data.text) {
+        // 显示在 AI 区域
+        const aiText = document.getElementById('ai-text');
+        if (aiText) {
+          aiText.innerHTML = `<span style="opacity:0;animation:fadeUp 0.3s forwards">${data.text}</span>`;
+        }
+        speakText(data.text);
+      }
+      break;
+
+    case 'interrupt':
+      // 中断 — 停止 TTS
+      ttsQueue = [];
+      ttsSpeaking = false;
+      break;
+
+    case 'danmaku':
+      // 显示弹幕（右下角浮动，3秒消失）
+      showDanmaku(data);
+      break;
+  }
+}
+
+// 弹幕浮动显示
+function showDanmaku(dm) {
+  let container = document.getElementById('danmaku-overlay');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'danmaku-overlay';
+    container.style.cssText = 'position:fixed;bottom:80px;right:24px;z-index:200;display:flex;flex-direction:column-reverse;gap:6px;max-height:200px;overflow:hidden;pointer-events:none;';
+    document.body.appendChild(container);
+  }
+  const el = document.createElement('div');
+  el.style.cssText = 'font-size:0.75rem;color:rgba(250,250,250,0.7);background:rgba(30,30,30,0.85);padding:4px 12px;border-radius:12px;border:1px solid rgba(200,168,130,0.15);white-space:nowrap;opacity:0;transform:translateX(20px);transition:all 0.3s;';
+  el.textContent = `${dm.user || '匿名'}: ${dm.text || ''}`;
+  container.prepend(el);
+  requestAnimationFrame(() => {
+    el.style.opacity = '1';
+    el.style.transform = 'translateX(0)';
+  });
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateX(-20px)';
+    setTimeout(() => el.remove(), 300);
+  }, 4000);
+  // 最多保留6条
+  while (container.children.length > 6) {
+    container.lastChild.remove();
+  }
+}
+
+// 自动连接远控 SSE
+connectRemoteSSE();
 </script>
 </body>
 </html>

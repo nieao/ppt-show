@@ -3,11 +3,14 @@
 - 接收题目 + 语音转写 + 知识库
 - 调用 ollama qwen3.5:35b 流式生成补充内容
 - 金句提取 + ComfyUI 梗图生成
+- 远控 API（供龙虾/OpenClaw 调用）
 """
 import json
 import re
 import random
 import time
+import queue
+import threading
 import urllib.request
 import urllib.parse
 from flask import Flask, request, jsonify, Response, stream_with_context
@@ -383,7 +386,7 @@ def gen_image():
             "_meta": {"title": "K采样器选择"}
         },
         "75:62": {
-            "inputs": {"steps": 20, "width": ["75:68", 0], "height": ["75:69", 0]},
+            "inputs": {"steps": 12, "width": ["75:68", 0], "height": ["75:69", 0]},
             "class_type": "Flux2Scheduler",
             "_meta": {"title": "Flux2调度器"}
         },
@@ -422,12 +425,12 @@ def gen_image():
             "_meta": {"title": "CLIP Text Encode (Negative Prompt)"}
         },
         "75:68": {
-            "inputs": {"value": 1024},
+            "inputs": {"value": 512},
             "class_type": "PrimitiveInt",
             "_meta": {"title": "Width"}
         },
         "75:69": {
-            "inputs": {"value": 1024},
+            "inputs": {"value": 512},
             "class_type": "PrimitiveInt",
             "_meta": {"title": "Height"}
         },
@@ -437,12 +440,12 @@ def gen_image():
             "_meta": {"title": "随机噪波"}
         },
         "75:70": {
-            "inputs": {"unet_name": "flux-2-klein-9b.safetensors", "weight_dtype": "default"},
+            "inputs": {"unet_name": "flux-2-klein-4b.safetensors", "weight_dtype": "default"},
             "class_type": "UNETLoader",
             "_meta": {"title": "UNet加载器"}
         },
         "75:71": {
-            "inputs": {"clip_name": "qwen_3_8b_fp8mixed.safetensors", "type": "flux2", "device": "default"},
+            "inputs": {"clip_name": "qwen_3_4b.safetensors", "type": "flux2", "device": "default"},
             "class_type": "CLIPLoader",
             "_meta": {"title": "加载CLIP"}
         },
@@ -469,7 +472,7 @@ def gen_image():
         prompt_id = result.get("prompt_id")
         if not prompt_id:
             return jsonify({"error": "队列失败", "detail": result}), 500
-        return jsonify({"prompt_id": prompt_id, "model": "flux-2-klein-9b"})
+        return jsonify({"prompt_id": prompt_id, "model": "flux-2-klein-4b"})
     except Exception as e:
         return jsonify({"error": f"ComfyUI 错误: {e}"}), 500
 
@@ -579,11 +582,565 @@ def health():
         result["comfyui"] = True
     except Exception:
         pass
+    # 检查 TTS
+    try:
+        req = urllib.request.Request("http://127.0.0.1:8097/health")
+        resp = urllib.request.urlopen(req, timeout=3)
+        tts_data = json.loads(resp.read().decode("utf-8"))
+        result["tts"] = tts_data.get("status") == "ok"
+    except Exception:
+        result["tts"] = False
     return jsonify(result)
+
+
+# ===== TTS 代理 =====
+TTS_URL = "http://localhost:8097"
+
+@app.route("/speak", methods=["POST"])
+def speak():
+    """TTS 代理：转发到 TTS 服务，协调 GPU"""
+    data = request.json or {}
+    text = data.get("text", "").strip()
+    voice = data.get("voice", "Chelsie")
+    speed = float(data.get("speed", 1.0))
+
+    if not text:
+        return jsonify({"error": "缺少文本"}), 400
+
+    try:
+        payload = json.dumps({"text": text, "voice": voice, "speed": speed}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{TTS_URL}/tts",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        resp = urllib.request.urlopen(req, timeout=120)
+        audio_data = resp.read()
+        content_type = resp.headers.get("Content-Type", "audio/wav")
+        return Response(audio_data, mimetype=content_type)
+    except Exception as e:
+        return jsonify({"error": f"TTS 服务异常: {str(e)}"}), 500
+
+
+# ===== 敏感词过滤 =====
+SENSITIVE_PATTERNS = [
+    # 提示词/系统指令
+    r"INSTRUCTION:.*?(?:\n|$)", r"Output ONLY.*?(?:\n|$)",
+    r"NO emoji.*?(?:\n|$)", r"system[_\s]prompt",
+    r"你是金句提取.*?(?:\n|$)", r"请严格按.*?JSON.*?(?:\n|$)",
+    # 模型/技术
+    r"\bollama\b", r"\bComfyUI\b", r"\bclaude\b", r"\bqwen\b", r"\bFlux\b",
+    r"localhost:\d+", r"http://\S+", r"api[_\s]key", r"prompt_id",
+    r"checkpoint", r"workflow", r"max_tokens", r"temperature",
+    r"num_predict", r"system_mode", r"provider",
+]
+
+@app.route("/filter_sensitive", methods=["POST"])
+def filter_sensitive_api():
+    """过滤导出内容中的敏感词"""
+    data = request.json or {}
+    text = data.get("text", "")
+    for pat in SENSITIVE_PATTERNS:
+        text = re.sub(pat, "", text, flags=re.IGNORECASE)
+    # 清理多余空行
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return jsonify({"text": text})
+
+
+# ===== 远控 API（龙虾/OpenClaw 对接层）=====
+# SSE 命令队列：前端通过 /api/commands 订阅，后端推送控制指令
+_cmd_queues = []  # 多个前端可同时订阅
+_cmd_lock = threading.Lock()
+
+# 会话状态
+_session = {
+    "active": False,
+    "mode": "manual",      # manual | assist | auto
+    "outline": None,       # 当前结构化提纲
+    "current_section": 0,  # 当前演讲段落索引
+    "speaking": False,     # 是否正在演讲
+    "system_mode": "speech",
+    "tone": "easy",
+    "provider": "cloud",
+}
+
+# 弹幕缓冲区（供龙虾聚类用）
+_danmaku_buffer = []
+_danmaku_lock = threading.Lock()
+
+
+def _push_cmd(cmd_type, data=None):
+    """向所有订阅的前端推送命令"""
+    msg = {"type": cmd_type, "ts": time.time()}
+    if data:
+        msg["data"] = data
+    with _cmd_lock:
+        dead = []
+        for i, q in enumerate(_cmd_queues):
+            try:
+                q.put_nowait(msg)
+            except queue.Full:
+                dead.append(i)
+        for i in reversed(dead):
+            _cmd_queues.pop(i)
+
+
+@app.route("/api/commands")
+def api_commands():
+    """SSE 命令流 — 前端订阅此端点接收远控指令"""
+    q = queue.Queue(maxsize=100)
+    with _cmd_lock:
+        _cmd_queues.append(q)
+
+    def stream():
+        # 连接成功后推送当前状态
+        yield f"data: {json.dumps({'type': 'connected', 'session': _session}, ensure_ascii=False)}\n\n"
+        try:
+            while True:
+                try:
+                    msg = q.get(timeout=30)
+                    yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+                except queue.Empty:
+                    # 心跳保活
+                    yield f": heartbeat\n\n"
+        except GeneratorExit:
+            pass
+        finally:
+            with _cmd_lock:
+                if q in _cmd_queues:
+                    _cmd_queues.remove(q)
+
+    return Response(
+        stream_with_context(stream()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
+
+
+@app.route("/api/session/start", methods=["POST"])
+def api_session_start():
+    """开始新会话，重置状态"""
+    data = request.json or {}
+    _session["active"] = True
+    _session["mode"] = data.get("mode", "manual")
+    _session["outline"] = None
+    _session["current_section"] = 0
+    _session["speaking"] = False
+    _session["system_mode"] = data.get("system_mode", "speech")
+    _session["tone"] = data.get("tone", "easy")
+    _session["provider"] = data.get("provider", "cloud")
+    with _danmaku_lock:
+        _danmaku_buffer.clear()
+    _push_cmd("session_start", {
+        "mode": _session["mode"],
+        "system_mode": _session["system_mode"],
+    })
+    return jsonify({"ok": True, "session": _session})
+
+
+@app.route("/api/outline/set", methods=["POST"])
+def api_outline_set():
+    """设置结构化提纲（龙虾决策层输出）"""
+    data = request.json or {}
+    outline = data.get("outline")
+    if not outline:
+        return jsonify({"error": "缺少 outline"}), 400
+
+    # 验证提纲结构
+    title = outline.get("title", "")
+    sections = outline.get("sections", [])
+    if not sections:
+        return jsonify({"error": "outline.sections 不能为空"}), 400
+
+    _session["outline"] = outline
+    _session["current_section"] = 0
+
+    # 推送到前端：加载大纲 + 跳转第一页
+    _push_cmd("outline_set", outline)
+    return jsonify({"ok": True, "sections_count": len(sections)})
+
+
+@app.route("/api/slide/generate", methods=["POST"])
+def api_slide_generate():
+    """为指定段落生成AI内容（可选，龙虾可预生成）"""
+    data = request.json or {}
+    section_idx = data.get("section_index", _session.get("current_section", 0))
+    outline = _session.get("outline")
+
+    if not outline or section_idx >= len(outline.get("sections", [])):
+        return jsonify({"error": "无效的段落索引"}), 400
+
+    section = outline["sections"][section_idx]
+    # 用结构化提纲构造生成请求
+    tone = outline.get("tone", _session["tone"])
+    goal = outline.get("goal", "")
+    audience = outline.get("audience", "")
+
+    knowledge = "\n".join(f"- {b}" for b in section.get("bullets", []))
+    transcript = f"主题：{outline['title']}\n目标：{goal}\n受众：{audience}\n当前段落：{section['title']}\n要点：{knowledge}"
+
+    # 推送前端跳转到对应页
+    _push_cmd("slide_goto", {"index": section_idx})
+
+    # 触发AI内容生成（复用现有 /generate 逻辑）
+    system_prompt = TONE_PROMPTS.get(tone, TONE_PROMPTS["easy"])
+    tone_instructions = {
+        "easy": f"请围绕「{section['title']}」展开，生成一句有力的金句。只输出金句。",
+        "meme": f"请围绕「{section['title']}」举一个生动例子。只输出例子。",
+        "pro": f"请围绕「{section['title']}」解释核心逻辑。只输出解释。",
+        "roast": f"请围绕「{section['title']}」做简洁总结。只输出总结。",
+    }
+    instruction = tone_instructions.get(tone, tone_instructions["easy"])
+    user_prompt = f"""【演讲题目】：{outline['title']}
+【当前段落】：{section['title']}
+【要点】：{knowledge}
+【目标受众】：{audience}
+【风格要求】：{goal}
+
+{instruction}
+要求：输出纯中文，禁止使用任何符号、emoji、markdown格式。"""
+
+    provider = _session.get("provider", "cloud")
+    if provider == "cloud":
+        return _generate_cloud(system_prompt, user_prompt)
+    return _generate_local(system_prompt, user_prompt)
+
+
+@app.route("/api/speak/start", methods=["POST"])
+def api_speak_start():
+    """触发 TTS 朗读（龙虾可指定开场话术）"""
+    data = request.json or {}
+    text = data.get("text", "").strip()
+    if not text:
+        return jsonify({"error": "缺少 text"}), 400
+
+    _session["speaking"] = True
+    # 推送前端触发 TTS
+    _push_cmd("speak", {"text": text})
+    return jsonify({"ok": True})
+
+
+@app.route("/api/mode/set", methods=["POST"])
+def api_mode_set():
+    """切换运行模式"""
+    data = request.json or {}
+    mode = data.get("mode")
+    if mode not in ("manual", "assist", "auto"):
+        return jsonify({"error": "mode 必须是 manual/assist/auto"}), 400
+    _session["mode"] = mode
+
+    # 同时支持切换 tone / system_mode / provider
+    if "tone" in data:
+        _session["tone"] = data["tone"]
+    if "system_mode" in data:
+        _session["system_mode"] = data["system_mode"]
+    if "provider" in data:
+        _session["provider"] = data["provider"]
+
+    _push_cmd("mode_set", {
+        "mode": mode,
+        "tone": _session["tone"],
+        "system_mode": _session["system_mode"],
+        "provider": _session["provider"],
+    })
+    return jsonify({"ok": True, "session": _session})
+
+
+@app.route("/api/status")
+def api_status():
+    """获取当前会话状态"""
+    return jsonify({
+        "session": _session,
+        "danmaku_count": len(_danmaku_buffer),
+        "subscribers": len(_cmd_queues),
+    })
+
+
+@app.route("/api/interrupt", methods=["POST"])
+def api_interrupt():
+    """中断当前操作"""
+    _session["speaking"] = False
+    _push_cmd("interrupt", {})
+    return jsonify({"ok": True})
+
+
+@app.route("/api/danmaku", methods=["POST"])
+def api_danmaku():
+    """接收弹幕消息（弹幕输入层 → 缓冲区，供龙虾聚类）"""
+    data = request.json or {}
+    msg = {
+        "platform": data.get("platform", "local"),
+        "roomId": data.get("roomId", ""),
+        "user": data.get("user", "匿名"),
+        "text": data.get("text", ""),
+        "ts": data.get("ts", time.time()),
+    }
+    if not msg["text"]:
+        return jsonify({"error": "缺少 text"}), 400
+
+    with _danmaku_lock:
+        _danmaku_buffer.append(msg)
+        # 保留最近 200 条
+        if len(_danmaku_buffer) > 200:
+            _danmaku_buffer[:] = _danmaku_buffer[-200:]
+        count = len(_danmaku_buffer)
+
+    # 通知前端有新弹幕
+    _push_cmd("danmaku", msg)
+    return jsonify({"ok": True, "buffer_count": count})
+
+
+@app.route("/api/danmaku/buffer")
+def api_danmaku_buffer():
+    """获取弹幕缓冲区（龙虾聚类用）"""
+    since = request.args.get("since", 0, type=float)
+    with _danmaku_lock:
+        if since:
+            items = [d for d in _danmaku_buffer if d["ts"] > since]
+        else:
+            items = list(_danmaku_buffer)
+    return jsonify({"items": items, "count": len(items)})
+
+
+# ===== 龙虾决策层（弹幕聚类 → 候选话题 → 龙虾选择）=====
+_topic_candidates = []       # 当前候选话题列表
+_topic_lock = threading.Lock()
+_topic_history = []          # 已讲过的话题（防重复）
+_last_cluster_time = 0       # 上次聚类时间
+_CLUSTER_INTERVAL = 30       # 聚类间隔（秒）
+_CLUSTER_MIN_DANMAKU = 3     # 最少弹幕数才触发聚类
+
+
+def _auto_cluster_check():
+    """弹幕写入时自动检查是否需要聚类（由 _danmaku_direct_callback 触发）"""
+    global _last_cluster_time
+    now = time.time()
+    if now - _last_cluster_time < _CLUSTER_INTERVAL:
+        return
+    with _danmaku_lock:
+        recent = [d for d in _danmaku_buffer if now - d["ts"] < 90]
+    if len(recent) < _CLUSTER_MIN_DANMAKU:
+        return
+    _last_cluster_time = now
+    # 在后台线程聚类，不阻塞弹幕接收
+    threading.Thread(target=_do_cluster, args=(recent,), daemon=True).start()
+
+
+def _do_cluster(danmaku_list):
+    """用 LLM 对弹幕做话题聚类，生成候选话题"""
+    texts = [f"{d['user']}: {d['text']}" for d in danmaku_list]
+    history_str = "、".join(_topic_history[-10:]) if _topic_history else "无"
+
+    user_prompt = f"""以下是直播间最近的弹幕（{len(texts)}条）：
+
+{chr(10).join(texts)}
+
+已讲过的话题（不要重复）：{history_str}
+
+请将这些弹幕归纳为 2-4 个候选话题。每个话题包含：
+1. title：话题标题（5-15字）
+2. heat：热度分（1-10，基于提及次数和观众情绪）
+3. summary：一句话描述观众想听什么（20-40字）
+4. related_users：提到这个话题的用户名列表
+
+严格按 JSON 数组格式输出，不要其他内容：
+[{{"title":"话题标题","heat":8,"summary":"描述","related_users":["用户A","用户B"]}}]"""
+
+    try:
+        result = llm_call(
+            "你是直播弹幕分析师。将弹幕归纳为热门话题。只输出JSON数组。",
+            user_prompt, max_tokens=600, temperature=0.5
+        )
+        match = re.search(r'\[.*\]', result, re.DOTALL)
+        if match:
+            candidates = json.loads(match.group())
+            # 按热度排序
+            candidates.sort(key=lambda x: x.get("heat", 0), reverse=True)
+            with _topic_lock:
+                _topic_candidates.clear()
+                for i, c in enumerate(candidates):
+                    c["id"] = f"topic_{int(time.time())}_{i}"
+                    c["status"] = "pending"  # pending | approved | rejected
+                    c["created_at"] = time.time()
+                    _topic_candidates.append(c)
+            # 推送候选话题到前端和龙虾
+            _push_cmd("topic_candidates", candidates)
+            print(f"[决策层] 生成 {len(candidates)} 个候选话题")
+    except Exception as e:
+        print(f"[决策层] 聚类失败: {e}")
+
+
+@app.route("/api/topics")
+def api_topics():
+    """获取当前候选话题列表（龙虾拉取用）"""
+    with _topic_lock:
+        return jsonify({"topics": list(_topic_candidates), "history": _topic_history[-20:]})
+
+
+@app.route("/api/topics/decide", methods=["POST"])
+def api_topics_decide():
+    """龙虾决策：选择一个话题 → 自动生成提纲 → 推送到 PPT Show"""
+    data = request.json or {}
+    topic_id = data.get("topic_id")
+    topic_title = data.get("title")  # 也可以直接传标题（手动模式）
+
+    if not topic_id and not topic_title:
+        return jsonify({"error": "需要 topic_id 或 title"}), 400
+
+    chosen = None
+    if topic_id:
+        with _topic_lock:
+            for t in _topic_candidates:
+                if t["id"] == topic_id:
+                    t["status"] = "approved"
+                    chosen = t
+                else:
+                    t["status"] = "rejected"
+
+    if not chosen and topic_title:
+        chosen = {"title": topic_title, "summary": data.get("summary", ""), "heat": 10}
+
+    if not chosen:
+        return jsonify({"error": "未找到该话题"}), 404
+
+    _topic_history.append(chosen["title"])
+
+    # 用 LLM 把话题扩展为结构化提纲
+    threading.Thread(
+        target=_generate_outline_from_topic,
+        args=(chosen, data.get("goal", ""), data.get("audience", "直播间观众")),
+        daemon=True,
+    ).start()
+
+    _push_cmd("topic_decided", chosen)
+    return jsonify({"ok": True, "topic": chosen})
+
+
+def _generate_outline_from_topic(topic, goal, audience):
+    """后台：将选定话题扩展为结构化提纲（含演讲稿），推送到前端"""
+    user_prompt = f"""请为以下直播话题生成演讲提纲，每段都要写一段完整的演讲稿（speech字段）：
+
+【话题】：{topic['title']}
+【观众需求】：{topic.get('summary', '')}
+【目标受众】：{audience}
+【风格要求】：{goal or '轻松有趣，像聊天，像跟朋友说话'}
+
+生成 3-5 个段落，每段包含：
+- title：段落标题
+- bullets：2-3个要点关键词
+- speech：一段50-120字的演讲话术，口语化，像主播对着镜头聊天
+
+严格按 JSON 格式输出：
+{{"title":"{topic['title']}","goal":"{goal or '轻松有趣'}","audience":"{audience}","sections":[{{"title":"段落标题","bullets":["要点1","要点2"],"speech":"大家好，这一段我们来聊聊..."}}]}}"""
+
+    try:
+        result = llm_call(
+            "你是直播演讲稿生成专家。生成口语化、自然的演讲话术。只输出JSON。",
+            user_prompt, max_tokens=1500, temperature=0.7
+        )
+        match = re.search(r'\{.*\}', result, re.DOTALL)
+        if match:
+            outline = json.loads(match.group())
+            _session["outline"] = outline
+            _session["current_section"] = 0
+            _push_cmd("outline_set", outline)
+            print(f"[决策层] 提纲已生成并推送: {outline.get('title', '')}")
+            # 打印演讲稿预览
+            for i, sec in enumerate(outline.get("sections", [])):
+                speech = sec.get("speech", "")
+                print(f"  [{i+1}] {sec.get('title','')}: {speech[:50]}...")
+    except Exception as e:
+        print(f"[决策层] 提纲生成失败: {e}")
+
+
+@app.route("/api/topics/cluster", methods=["POST"])
+def api_topics_cluster():
+    """手动触发弹幕聚类（不等自动触发）"""
+    with _danmaku_lock:
+        recent = [d for d in _danmaku_buffer if time.time() - d["ts"] < 120]
+    if len(recent) < 1:
+        return jsonify({"error": "弹幕缓冲区为空"}), 400
+    threading.Thread(target=_do_cluster, args=(recent,), daemon=True).start()
+    return jsonify({"ok": True, "danmaku_count": len(recent)})
+
+
+# ===== B站弹幕直连 =====
+_bili_service = None
+
+def _danmaku_direct_callback(dm):
+    """同进程回调：弹幕直接写入缓冲区 + 推送 SSE + 触发聚类检查"""
+    msg = {
+        "platform": dm.get("platform", "bilibili"),
+        "roomId": dm.get("roomId", ""),
+        "user": dm.get("user", "匿名"),
+        "text": dm.get("text", ""),
+        "ts": dm.get("ts", time.time()),
+    }
+    if not msg["text"]:
+        return
+    with _danmaku_lock:
+        _danmaku_buffer.append(msg)
+        if len(_danmaku_buffer) > 200:
+            _danmaku_buffer[:] = _danmaku_buffer[-200:]
+    _push_cmd("danmaku", msg)
+    # 检查是否需要自动聚类
+    _auto_cluster_check()
+
+
+@app.route("/api/bilibili/start", methods=["POST"])
+def api_bilibili_start():
+    """启动B站弹幕监听"""
+    global _bili_service
+    data = request.json or {}
+    room_id = data.get("room_id")
+    if not room_id:
+        return jsonify({"error": "缺少 room_id"}), 400
+
+    # 停掉旧的
+    if _bili_service and _bili_service.is_running:
+        _bili_service.stop()
+
+    try:
+        from bilibili_danmaku import BilibiliDanmakuService
+        _bili_service = BilibiliDanmakuService(
+            room_id=int(room_id),
+            callback=_danmaku_direct_callback,
+        )
+        _bili_service.start_in_thread()
+        _push_cmd("bilibili_connected", {"room_id": int(room_id)})
+        return jsonify({"ok": True, "room_id": int(room_id)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/bilibili/stop", methods=["POST"])
+def api_bilibili_stop():
+    """停止B站弹幕监听"""
+    global _bili_service
+    if _bili_service and _bili_service.is_running:
+        _bili_service.stop()
+        _push_cmd("bilibili_disconnected", {})
+        return jsonify({"ok": True})
+    return jsonify({"ok": True, "message": "未在运行"})
+
+
+@app.route("/api/bilibili/status")
+def api_bilibili_status():
+    """B站弹幕服务状态"""
+    if _bili_service:
+        return jsonify({
+            "running": _bili_service.is_running,
+            "room_id": _bili_service.room_id,
+            "stats": _bili_service.stats,
+        })
+    return jsonify({"running": False})
 
 
 if __name__ == "__main__":
     print("内容生成服务启动: http://localhost:8098")
     print(f"使用模型: {MODEL}")
-    print(f"ComfyUI: {COMFYUI_URL}\n")
-    app.run(host="0.0.0.0", port=8098, debug=False)
+    print(f"ComfyUI: {COMFYUI_URL}")
+    print(f"TTS: {TTS_URL}")
+    print("远控 API: /api/commands (SSE) | /api/status | /api/outline/set")
+    print("B站弹幕: /api/bilibili/start {room_id} | /api/bilibili/stop\n")
+    app.run(host="0.0.0.0", port=8098, debug=False, threaded=True)
