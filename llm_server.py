@@ -70,11 +70,12 @@ import io
 # 四种风格的系统提示词
 _SYS_BASE = "Output ONLY plain Chinese text, 20-30 chars. NEVER use emoji, symbols, markdown, or any non-Chinese-character except commas and periods."
 
+# easy=金句模式, meme=举例模式, pro=解释模式, roast=汇总模式
 TONE_PROMPTS = {
-    "pro": f"Explain the underlying logic of the speech using a vivid analogy or metaphor from everyday life. Use personification to make abstract concepts feel alive and relatable. ONE Chinese sentence. {_SYS_BASE}",
-    "easy": f"Explain the speech like telling a story to a friend. Use a simple real-life analogy with personification, making the concept feel like a living character. ONE casual Chinese sentence. {_SYS_BASE}",
-    "meme": f"Explain the speech using a funny internet-style analogy with personification. Make the concept sound like a character in a meme. ONE humorous Chinese sentence. {_SYS_BASE}",
-    "roast": f"Roast the speech by using a sharp personification analogy that exposes the core logic in a witty way. ONE sarcastic Chinese sentence. {_SYS_BASE}",
+    "easy": f"Distill the speech into ONE powerful Chinese golden sentence with personification or metaphor, like a poster tagline. {_SYS_BASE}",
+    "meme": f"Give ONE vivid real-life example or analogy that illustrates the speaker's point. Use a concrete scenario anyone can picture. ONE Chinese sentence. {_SYS_BASE}",
+    "pro": f"Explain the underlying logic of what the speaker just said in plain language. Make the abstract concept clear and tangible. ONE Chinese sentence. {_SYS_BASE}",
+    "roast": f"Summarize everything the speaker said into ONE concise Chinese sentence that captures the overall theme and key takeaway. {_SYS_BASE}",
 }
 
 CLAUDE_MODEL = "sonnet"

@@ -35,7 +35,7 @@
     width: 100vw;
     height: 100vh;
     display: grid;
-    grid-template-columns: 2fr 3fr;
+    grid-template-columns: 2fr 1fr;
   }
 
   /* === 左侧：大纲展示区 === */
@@ -44,11 +44,12 @@
     color: var(--white);
     display: flex;
     flex-direction: column;
-    justify-content: flex-start;
-    align-items: flex-start;
+    justify-content: center;
+    align-items: center;
     padding: 80px 56px 80px;
     position: relative;
     overflow: hidden;
+    text-align: center;
   }
 
   .slide-left::before {
@@ -93,15 +94,11 @@
 
   /* 梗图（右侧金句上方） */
   .left-meme {
-    margin-bottom: 28px; text-align: center;
-    max-height: 0; overflow: hidden;
-    transition: max-height 0.8s cubic-bezier(0.22,1,0.36,1), margin 0.8s cubic-bezier(0.22,1,0.36,1);
+    margin-bottom: 24px; text-align: center;
   }
-  .left-meme.expanded {
-    max-height: 260px; margin-bottom: 28px;
-  }
+  .left-meme:empty { display: none; }
   .left-meme img {
-    width: 200px; height: 200px; object-fit: cover;
+    width: 160px; height: 160px; object-fit: cover;
     border: 1px solid rgba(200,168,130,0.12);
     filter: blur(20px) brightness(0.3);
     opacity: 0;
@@ -179,6 +176,47 @@
     background: currentColor; flex-shrink: 0;
   }
 
+  /* AI 模式切换点 */
+  .mode-dots {
+    position: absolute;
+    bottom: 52px; left: 56px;
+    display: flex; gap: 12px; align-items: center;
+  }
+  .mode-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--dot-color);
+    border: none; cursor: pointer; padding: 0;
+    opacity: 0.25;
+    transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+    position: relative;
+  }
+  .mode-dot:hover { opacity: 0.6; transform: scale(1.3); }
+  .mode-dot.active {
+    opacity: 1;
+    animation: breathe 2.5s ease-in-out infinite;
+    box-shadow: 0 0 8px var(--dot-color);
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--dot-color); }
+    50% { opacity: 0.45; box-shadow: 0 0 2px var(--dot-color); }
+  }
+  /* hover 时显示模式名 */
+  .mode-dot::after {
+    content: attr(data-label);
+    position: absolute; left: 18px; top: 50%;
+    transform: translateY(-50%);
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.5rem; color: var(--dot-color);
+    letter-spacing: 0.25em; white-space: nowrap;
+    opacity: 0; transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+    transform: translateY(-50%) translateX(-4px);
+    pointer-events: none;
+  }
+  .mode-dot:hover::after {
+    opacity: 0.6;
+    transform: translateY(-50%) translateX(0);
+  }
+
   /* 翻页控制（右下角） */
   .page-nav {
     position: fixed;
@@ -244,11 +282,12 @@
   .ai-area {
     flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 80px 80px;
+    padding: 40px 24px;
     scrollbar-width: none;
-    overflow: hidden;
+    overflow-y: auto;
   }
   .ai-area::-webkit-scrollbar { display: none; }
 
@@ -281,10 +320,10 @@
 
   .ai-card-body {
     font-family: "Noto Serif SC", Georgia, serif;
-    font-size: 2.2rem;
+    font-size: 1.3rem;
     line-height: 1.8;
-    letter-spacing: 0.08em;
-    color: rgba(250,250,250,0.7);
+    letter-spacing: 0.06em;
+    color: rgba(250,250,250,0.65);
     text-align: center;
     line-break: strict;
   }
@@ -321,21 +360,62 @@
   /* ===== 浮动工具栏 ===== */
   .toolbar {
     position: fixed;
-    top: 12px; right: 20px;
+    top: 16px; right: 20px;
     z-index: 100;
-    display: flex; gap: 10px; align-items: center;
   }
-  .tb-d { width: 6px; height: 6px; border-radius: 50%; background: var(--gray-300); display: inline-block; margin-right: 3px; vertical-align: middle; }
+
+  /* 三横线图标 */
+  .toolbar-icon {
+    width: 32px; height: 32px;
+    background: transparent; border: none; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: center;
+    align-items: center; gap: 5px; padding: 6px;
+    transition: all 0.3s;
+  }
+  .toolbar-icon:hover .toolbar-icon-line { background: var(--warm); }
+  .toolbar-icon-line {
+    width: 18px; height: 1.5px; background: rgba(250,250,250,0.35);
+    transition: all 0.3s;
+  }
+  .toolbar-icon.open .toolbar-icon-line:nth-child(1) { transform: rotate(45deg) translate(4px, 4px); }
+  .toolbar-icon.open .toolbar-icon-line:nth-child(2) { opacity: 0; }
+  .toolbar-icon.open .toolbar-icon-line:nth-child(3) { transform: rotate(-45deg) translate(4px, -4px); }
+
+  /* 下拉菜单 */
+  .toolbar-menu {
+    position: absolute; top: 40px; right: 0;
+    background: rgba(26,26,26,0.95); backdrop-filter: blur(20px);
+    border: 1px solid rgba(200,168,130,0.12);
+    padding: 16px; min-width: 200px;
+    opacity: 0; transform: translateY(-8px);
+    pointer-events: none;
+    transition: all 0.3s cubic-bezier(0.22,1,0.36,1);
+  }
+  .toolbar-menu.open {
+    opacity: 1; transform: translateY(0);
+    pointer-events: all;
+  }
+  .tbm-status {
+    display: flex; gap: 10px; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(200,168,130,0.08);
+    margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .tbm-actions {
+    display: flex; flex-direction: column; gap: 2px;
+  }
+
+  .tb-d { width: 5px; height: 5px; border-radius: 50%; background: var(--gray-300); display: inline-block; margin-right: 3px; vertical-align: middle; }
   .tb-d.ok { background: var(--warm); }
   .tb-d.err { background: #c87a5a; }
-  .tb-i { font-size: 0.7rem; color: rgba(250,250,250,0.4); }
+  .tb-i { font-size: 0.6rem; color: rgba(250,250,250,0.3); white-space: nowrap; }
   .tb-b {
-    font-size: 0.7rem; color: rgba(250,250,250,0.5);
-    padding: 4px 14px; border: 1px solid rgba(200,168,130,0.2);
-    background: rgba(26,26,26,0.6); backdrop-filter: blur(10px);
+    font-size: 0.68rem; color: rgba(250,250,250,0.45);
+    padding: 7px 12px; border: none; border-bottom: 1px solid rgba(200,168,130,0.06);
+    background: transparent; text-align: left;
     cursor: pointer; font-family: inherit; transition: all 0.3s;
+    white-space: nowrap;
   }
-  .tb-b:hover { border-color: var(--warm); color: var(--warm); }
+  .tb-b:hover { color: var(--warm); }
 
   /* ===== 设置抽屉 ===== */
   .dov { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(26,26,26,0.4); z-index: 300; backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
@@ -597,6 +677,14 @@
       <div class="left-transcript-fade-bottom"></div>
     </div>
 
+    <!-- AI 模式切换（四个彩色点） -->
+    <div class="mode-dots">
+      <button class="mode-dot active" data-mode="quote" data-label="金句" style="--dot-color:#c8a882" onclick="setMode('quote')"></button>
+      <button class="mode-dot" data-mode="example" data-label="举例" style="--dot-color:#82b8c8" onclick="setMode('example')"></button>
+      <button class="mode-dot" data-mode="explain" data-label="解释" style="--dot-color:#a8c882" onclick="setMode('explain')"></button>
+      <button class="mode-dot" data-mode="summary" data-label="汇总" style="--dot-color:#c882a8" onclick="setMode('summary')"></button>
+    </div>
+
     <!-- 翻页 + 录音控制 -->
     <div class="page-nav">
       <button class="page-btn" onclick="prevOutline()">&larr;</button>
@@ -612,16 +700,6 @@
 
   <!-- 右侧：AI 内容 -->
   <div class="slide-right">
-    <!-- 风格栏 -->
-    <div class="tone-bar">
-      <div class="tone-group">
-        <button class="tone-btn" data-tone="pro" data-label="专业" onclick="setTone('pro')">◇</button>
-        <button class="tone-btn active" data-tone="easy" data-label="通俗" onclick="setTone('easy')">●</button>
-        <button class="tone-btn" data-tone="meme" data-label="玩梗" onclick="setTone('meme')">☆</button>
-        <button class="tone-btn" data-tone="roast" data-label="吐槽" onclick="setTone('roast')">△</button>
-      </div>
-    </div>
-
     <!-- AI 内容 -->
     <div class="ai-area" id="aiArea">
       <div class="left-meme" id="leftMeme"></div>
@@ -630,17 +708,29 @@
   </div>
 </div>
 
-<!-- 工具栏 -->
+<!-- 设置图标（右上角唯一入口） -->
 <div class="toolbar">
-  <span class="tb-i"><span class="tb-d" id="asrDot"></span>ASR</span>
-  <span class="tb-i"><span class="tb-d" id="llmDot"></span>LLM</span>
-  <span class="tb-i"><span class="tb-d" id="stbDot"></span>备选</span>
-  <span class="tb-i"><span class="tb-d" id="comfyDot"></span>ComfyUI</span>
-  <button class="tb-b" onclick="openGallery()">梗图墙</button>
-  <button class="tb-b" onclick="exportHTML()">导出HTML</button>
-  <button class="tb-b" onclick="exportMD()">导出MD</button>
-  <button class="tb-b" id="providerBtn" onclick="toggleProvider()" style="position:relative">☁ 云端</button>
-  <button class="tb-b" onclick="openDrawer()">设置</button>
+  <button class="toolbar-icon" id="toolbarIcon" onclick="toggleToolbarMenu()">
+    <span class="toolbar-icon-line"></span>
+    <span class="toolbar-icon-line"></span>
+    <span class="toolbar-icon-line"></span>
+  </button>
+  <!-- 展开菜单 -->
+  <div class="toolbar-menu" id="toolbarMenu">
+    <div class="tbm-status">
+      <span class="tb-i"><span class="tb-d" id="asrDot"></span>ASR</span>
+      <span class="tb-i"><span class="tb-d" id="llmDot"></span>LLM</span>
+      <span class="tb-i"><span class="tb-d" id="stbDot"></span>备选</span>
+      <span class="tb-i"><span class="tb-d" id="comfyDot"></span>ComfyUI</span>
+    </div>
+    <div class="tbm-actions">
+      <button class="tb-b" onclick="openGallery();toggleToolbarMenu()">梗图墙</button>
+      <button class="tb-b" onclick="exportHTML();toggleToolbarMenu()">导出HTML</button>
+      <button class="tb-b" onclick="exportMD();toggleToolbarMenu()">导出MD</button>
+      <button class="tb-b" id="providerBtn" onclick="toggleProvider()">☁ 云端</button>
+      <button class="tb-b" onclick="openDrawer();toggleToolbarMenu()">演讲设置</button>
+    </div>
+  </div>
 </div>
 
 <!-- 设置抽屉 -->
@@ -1802,7 +1892,7 @@ async function triggerMemeGeneration(transcript, content, title, cardIdx) {
     console.log('[梗图] ComfyUI 不可用，跳过');
     return;
   }
-  if (!transcript || transcript.length < 15) return;
+  if (!transcript || transcript.length < 4) return;
 
   const memeIdx = memeItems.length;
   const item = { quote: '', prompt: '', imageUrl: '', transcript, title, cardIdx, status: 'extracting' };
@@ -1874,61 +1964,23 @@ function updateMemeStatus(idx, text) {
 
 function showMemeThumbnail(idx) {
   const item = memeItems[idx];
-  // 只更新右侧大图区
-  updateLeftMeme(item);
-}
-
-// 左侧标题下方显示当前最新梗图
-function updateLeftMeme(item) {
   if (!item || !item.imageUrl) return;
   const el = document.getElementById('leftMeme');
   if (!el) return;
-
-  // 旧图渐隐 + 收起
-  const oldImg = el.querySelector('img');
-  if (oldImg) {
-    oldImg.className = 'fade-out';
-    el.classList.remove('expanded');
-    setTimeout(() => {
-      el.innerHTML = '';
-      _showNewMeme(el, item);
-    }, 500);
-  } else {
-    _showNewMeme(el, item);
-  }
+  console.log('[梗图] 显示图片:', item.imageUrl);
+  // 直接设置图片
+  el.innerHTML = `<img src="${item.imageUrl}" alt="" style="opacity:0;filter:blur(20px);transition:all 1.2s" />`;
+  const img = el.querySelector('img');
+  // 渐显
+  setTimeout(() => { img.style.opacity = '0.4'; img.style.filter = 'blur(8px)'; }, 100);
+  setTimeout(() => { img.style.opacity = '0.8'; img.style.filter = 'blur(2px)'; }, 600);
+  setTimeout(() => { img.style.opacity = '1'; img.style.filter = 'none'; }, 1100);
 }
 
-function _showNewMeme(el, item) {
-  el.innerHTML = `
-    <img id="leftMemeImg" src="${item.imageUrl}" alt="" />
-    <div class="left-meme-quote">${item.quote}</div>
-  `;
-  // 先展开容器（金句下移让位）
-  el.classList.remove('expanded');
-  setTimeout(() => el.classList.add('expanded'), 30);
-  // 再马赛克三阶段渐显
-  const img = document.getElementById('leftMemeImg');
-  setTimeout(() => img.classList.add('reveal-1'), 200);
-  setTimeout(() => { img.classList.remove('reveal-1'); img.classList.add('reveal-2'); }, 600);
-  setTimeout(() => { img.classList.remove('reveal-2'); img.classList.add('reveal-3'); }, 1000);
-}
-
-// 切换大纲时显示对应的梗图
 function updateLeftMemeForOutline() {
   const title = outlineItems[outlineIndex] || '';
-  const el = document.getElementById('leftMeme');
-  if (!el) return;
   const match = [...memeItems].reverse().find(m => m.title === title && m.status === 'done');
-  if (match) {
-    updateLeftMeme(match);
-  } else {
-    // 渐隐清空
-    const oldImg = el.querySelector('img');
-    if (oldImg) {
-      oldImg.className = 'fade-out';
-      setTimeout(() => { el.innerHTML = ''; }, 400);
-    }
-  }
+  if (match) showMemeThumbnail(memeItems.indexOf(match));
 }
 
 // ===== 梗图墙 Gallery =====
@@ -2241,6 +2293,36 @@ async function runDemo() {
 if (window.location.search.includes('demo')) {
   setTimeout(runDemo, 2000);
 }
+
+// ===== AI 模式切换 =====
+let currentMode = 'quote'; // quote | example | explain | summary
+// 模式 → tone 映射
+const MODE_TONE_MAP = { quote: 'easy', example: 'meme', explain: 'pro', summary: 'roast' };
+
+function setMode(mode) {
+  currentMode = mode;
+  currentTone = MODE_TONE_MAP[mode] || 'easy';
+  document.querySelectorAll('.mode-dot').forEach(dot => {
+    dot.classList.toggle('active', dot.dataset.mode === mode);
+  });
+  console.log(`[模式] 切换: ${mode} (tone: ${currentTone})`);
+}
+
+// ===== 工具栏菜单 =====
+function toggleToolbarMenu() {
+  const icon = document.getElementById('toolbarIcon');
+  const menu = document.getElementById('toolbarMenu');
+  icon.classList.toggle('open');
+  menu.classList.toggle('open');
+}
+// 点击其他地方关闭菜单
+document.addEventListener('click', (e) => {
+  const toolbar = document.querySelector('.toolbar');
+  if (!toolbar.contains(e.target)) {
+    document.getElementById('toolbarIcon').classList.remove('open');
+    document.getElementById('toolbarMenu').classList.remove('open');
+  }
+});
 
 syncHW();
 renderSchemaList();
