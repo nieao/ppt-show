@@ -1,0 +1,6 @@
+asr_env/
+temp_audio*
+test_meme_*
+__pycache__/
+*.pyc
+.plan/

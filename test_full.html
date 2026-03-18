@@ -1,0 +1,2272 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>演讲辅助系统</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --black: #1a1a1a;
+    --dark: #2d2d2d;
+    --gray-700: #555;
+    --gray-500: #888;
+    --gray-300: #bbb;
+    --gray-100: #e8e8e8;
+    --white: #fafafa;
+    --warm: #c8a882;
+    --warm-light: #e8d5c0;
+    --warm-bg: #f5f0eb;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--black);
+    color: var(--dark);
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ===== PPT 幻灯片 ===== */
+  .slide {
+    width: 100vw;
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+  }
+
+  /* === 左侧：大纲展示区 === */
+  .slide-left {
+    background: var(--black);
+    color: var(--white);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding: 80px 56px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide-left::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100px; height: 3px;
+    background: var(--warm);
+  }
+
+  .slide-left::after {
+    content: '';
+    position: absolute;
+    top: 8%; right: 0;
+    width: 1px; height: 84%;
+    background: rgba(200,168,130,0.15);
+  }
+
+  /* 大纲序号 */
+  .outline-num {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 3.5rem;
+    font-weight: 700;
+    color: var(--warm);
+    opacity: 0.2;
+    line-height: 1;
+    margin-bottom: 8px;
+    transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* 大纲标题（大字） */
+  .outline-title {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2.2rem;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    color: var(--white);
+    max-width: 90%;
+    transition: all 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* 梗图（右侧金句上方） */
+  .left-meme {
+    margin-bottom: 28px; text-align: center;
+    max-height: 0; overflow: hidden;
+    transition: max-height 0.8s cubic-bezier(0.22,1,0.36,1), margin 0.8s cubic-bezier(0.22,1,0.36,1);
+  }
+  .left-meme.expanded {
+    max-height: 260px; margin-bottom: 28px;
+  }
+  .left-meme img {
+    width: 200px; height: 200px; object-fit: cover;
+    border: 1px solid rgba(200,168,130,0.12);
+    filter: blur(20px) brightness(0.3);
+    opacity: 0;
+    transition: all 1.2s cubic-bezier(0.22,1,0.36,1);
+  }
+  .left-meme img.reveal-1 { opacity: 0.4; filter: blur(12px) brightness(0.5); }
+  .left-meme img.reveal-2 { opacity: 0.7; filter: blur(5px) brightness(0.8); }
+  .left-meme img.reveal-3 { opacity: 1; filter: blur(0) brightness(1); }
+  .left-meme img.fade-out { opacity: 0; filter: blur(20px) brightness(0.3); }
+  .left-meme-quote { display: none; }
+
+  /* 左侧转写字幕（渐隐上下滚动） */
+  .left-transcript {
+    position: absolute;
+    bottom: 70px; left: 56px; right: 56px;
+    height: 100px; overflow: hidden;
+  }
+  .left-transcript-inner {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .left-transcript .t-line {
+    font-size: 0.82rem; line-height: 1.6;
+    color: rgba(250,250,250,0.5); margin-bottom: 2px;
+    opacity: 0; transform: translateY(8px);
+    animation: fadeUp 0.3s forwards;
+  }
+  .left-transcript .t-line:last-child { color: rgba(250,250,250,0.8); }
+  .left-transcript .t-line:nth-last-child(2) { opacity: 0.5; }
+  .left-transcript .t-line:nth-last-child(3) { opacity: 0.25; }
+  .left-transcript-fade-top {
+    position: absolute; top: 0; left: 0; right: 0; height: 40px;
+    background: linear-gradient(to bottom, var(--black), transparent);
+    pointer-events: none; z-index: 1;
+  }
+  .left-transcript-fade-bottom {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 10px;
+    background: linear-gradient(to top, var(--black), transparent);
+    pointer-events: none; z-index: 1;
+  }
+
+  /* 大纲全列表（小字） */
+  .outline-toc {
+    position: absolute;
+    bottom: 190px;
+    left: 56px;
+    right: 56px;
+    display: none; /* 空间有限，隐藏 TOC */
+  }
+
+  .toc-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.4em;
+    color: var(--warm);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .toc-item {
+    font-size: 0.78rem;
+    color: rgba(250,250,250,0.25);
+    padding: 6px 0;
+    cursor: pointer;
+    transition: color 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toc-item:hover { color: rgba(250,250,250,0.5); }
+  .toc-item.active { color: var(--warm); }
+
+  .toc-dot {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: currentColor; flex-shrink: 0;
+  }
+
+  /* 翻页控制（右下角） */
+  .page-nav {
+    position: fixed;
+    bottom: 20px;
+    right: 24px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    z-index: 90;
+  }
+
+  .page-btn {
+    width: 8px; height: 8px; border-radius: 50%; padding: 0;
+    border: 1px solid rgba(200,168,130,0.3);
+    background: transparent; color: transparent; font-size: 0;
+    cursor: pointer; transition: all 0.3s;
+  }
+  .page-btn:hover { background: var(--warm); border-color: var(--warm); transform: scale(1.3); }
+
+  .page-info {
+    font-size: 0.6rem;
+    color: rgba(250,250,250,0.2);
+    letter-spacing: 0.1em;
+  }
+
+  /* === 右侧：转写 + AI 内容 === */
+  .slide-right {
+    background: #222;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    color: rgba(250,250,250,0.85);
+  }
+
+  .slide-right::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 140px; height: 3px;
+    background: var(--warm);
+    opacity: 0.4;
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 录音按钮 */
+  .rec-btn {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 2px solid rgba(200,168,130,0.25);
+    background: transparent; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .rec-btn:hover { border-color: var(--warm); }
+  .rec-btn.recording { border-color: var(--warm); box-shadow: 0 0 0 3px rgba(200,168,130,0.12); }
+  .rec-btn .rdot { width: 10px; height: 10px; border-radius: 50%; background: var(--warm); transition: all 0.2s; }
+  .rec-btn.recording .rdot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* AI 内容区（引言墙风格） */
+  .ai-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 80px;
+    scrollbar-width: none;
+    overflow: hidden;
+  }
+  .ai-area::-webkit-scrollbar { display: none; }
+
+  .ai-card {
+    max-width: 560px;
+    width: 100%;
+    text-align: center;
+    position: relative;
+    padding: 40px 0;
+  }
+
+  /* 上方装饰短线 */
+  .ai-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%; transform: translateX(-50%);
+    width: 40px; height: 1px;
+    background: var(--warm);
+    opacity: 0.4;
+  }
+
+  .ai-card-label {
+    font-size: 0.58rem;
+    letter-spacing: 0.4em;
+    color: var(--warm);
+    opacity: 0.5;
+    margin-bottom: 32px;
+    text-transform: uppercase;
+  }
+
+  .ai-card-body {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2.2rem;
+    line-height: 1.8;
+    letter-spacing: 0.08em;
+    color: rgba(250,250,250,0.7);
+    text-align: center;
+    line-break: strict;
+  }
+
+  .ai-card-meta {
+    font-size: 0.6rem;
+    color: rgba(250,250,250,0.15);
+    margin-top: 32px;
+    letter-spacing: 0.15em;
+  }
+
+  .ai-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(250,250,250,0.15);
+    font-size: 0.85rem;
+    font-style: italic;
+    letter-spacing: 0.1em;
+  }
+
+  /* 文字渐显 */
+  .mc { display: inline-block; opacity: 0; transform: translateY(8px); transition: all 0.8s cubic-bezier(0.22,1,0.36,1); }
+  .mc.s0 { opacity: 0; transform: translateY(8px); }
+  .mc.s2 { opacity: 1; transform: translateY(0); }
+
+  .ld { display: inline-flex; gap: 4px; align-items: center; }
+  .ld span { width: 4px; height: 4px; border-radius: 50%; background: var(--warm); animation: p 1.2s infinite; }
+  .ld span:nth-child(2) { animation-delay: 0.2s; }
+  .ld span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes p { 0%,100%{opacity:.3;transform:scale(.8)} 50%{opacity:1;transform:scale(1.2)} }
+
+  /* ===== 浮动工具栏 ===== */
+  .toolbar {
+    position: fixed;
+    top: 12px; right: 20px;
+    z-index: 100;
+    display: flex; gap: 10px; align-items: center;
+  }
+  .tb-d { width: 6px; height: 6px; border-radius: 50%; background: var(--gray-300); display: inline-block; margin-right: 3px; vertical-align: middle; }
+  .tb-d.ok { background: var(--warm); }
+  .tb-d.err { background: #c87a5a; }
+  .tb-i { font-size: 0.7rem; color: rgba(250,250,250,0.4); }
+  .tb-b {
+    font-size: 0.7rem; color: rgba(250,250,250,0.5);
+    padding: 4px 14px; border: 1px solid rgba(200,168,130,0.2);
+    background: rgba(26,26,26,0.6); backdrop-filter: blur(10px);
+    cursor: pointer; font-family: inherit; transition: all 0.3s;
+  }
+  .tb-b:hover { border-color: var(--warm); color: var(--warm); }
+
+  /* ===== 设置抽屉 ===== */
+  .dov { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(26,26,26,0.4); z-index: 300; backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .dov.open { opacity: 1; pointer-events: all; }
+  .drw { position: fixed; top: 0; right: -520px; bottom: 0; width: 500px; background: var(--white); z-index: 301; transition: right 0.4s cubic-bezier(0.22,1,0.36,1); display: flex; flex-direction: column; box-shadow: -16px 0 60px rgba(0,0,0,0.08); }
+  .drw.open { right: 0; }
+  .drw-h { padding: 24px; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .drw-x { cursor: pointer; color: var(--gray-500); font-size: 1.3rem; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--gray-100); transition: all 0.3s; }
+  .drw-x:hover { border-color: var(--warm); color: var(--warm); }
+  .drw-b { flex: 1; overflow-y: auto; padding: 24px; }
+  .drw-s { margin-bottom: 28px; }
+  .drw-l { font-size: 0.65rem; letter-spacing: 0.35em; color: var(--warm); text-transform: uppercase; margin-bottom: 12px; }
+  .di { width: 100%; border: 1px solid var(--gray-100); padding: 10px 14px; font-size: 0.88rem; font-family: inherit; outline: none; background: transparent; transition: border-color 0.3s; margin-bottom: 6px; }
+  .di:focus { border-color: var(--warm); }
+  .di::placeholder { color: var(--gray-300); }
+  .dt { width: 100%; min-height: 200px; border: 1px solid var(--gray-100); padding: 12px; font-size: 0.85rem; font-family: inherit; line-height: 1.6; resize: vertical; outline: none; background: transparent; }
+  .dt:focus { border-color: var(--warm); }
+
+  .ol-list { list-style: none; }
+  .ol-i { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; border: 1px solid transparent; transition: all 0.3s; margin-bottom: 4px; }
+  .ol-i:hover { border-color: var(--gray-100); }
+  .ol-i.act { border-color: var(--warm); background: var(--warm-bg); }
+  .ol-d { width: 6px; height: 6px; border-radius: 50%; background: var(--gray-300); flex-shrink: 0; }
+  .ol-i.act .ol-d { background: var(--warm); }
+  .ol-t { font-size: 0.88rem; color: var(--dark); }
+
+  .hw-t { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .hw { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--gray-100); font-size: 0.82rem; color: var(--dark); }
+  .hw .x { cursor: pointer; color: var(--gray-300); }
+  .hw .x:hover { color: var(--warm); }
+  .dr { display: flex; gap: 8px; align-items: center; }
+  .db { padding: 8px 16px; border: 1px solid var(--warm); background: transparent; color: var(--warm); font-size: 0.82rem; font-family: inherit; cursor: pointer; transition: all 0.3s; flex-shrink: 0; }
+  .db:hover { background: var(--warm); color: var(--white); }
+  .dbs { width: 36px; height: 36px; border: 1px solid var(--gray-100); background: transparent; font-size: 1.1rem; color: var(--warm); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; flex-shrink: 0; }
+  .dbs:hover { border-color: var(--warm); background: var(--warm-bg); }
+  .dh { font-size: 0.72rem; color: var(--gray-500); margin-top: 6px; }
+
+  /* ===== 可编辑标题 ===== */
+  .outline-title { cursor: default; position: relative; }
+  .outline-title:hover::after {
+    content: '双击编辑';
+    position: absolute; bottom: -20px; left: 0;
+    font-size: 0.6rem; color: var(--warm); opacity: 0.5;
+    letter-spacing: 0.1em; font-family: "Noto Sans SC", sans-serif;
+  }
+  .outline-title-input {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2.8rem; font-weight: 400; letter-spacing: 0.04em;
+    line-height: 1.4; color: var(--white); max-width: 90%;
+    background: transparent; border: none; border-bottom: 2px solid var(--warm);
+    outline: none; padding: 0 0 4px 0; width: 100%;
+  }
+
+  /* 抽屉内大纲编辑 */
+  .ol-i { position: relative; }
+  .ol-actions { display: flex; gap: 4px; margin-left: auto; opacity: 0; transition: opacity 0.2s; }
+  .ol-i:hover .ol-actions { opacity: 1; }
+  .ol-ab { width: 24px; height: 24px; border: 1px solid var(--gray-100); background: transparent;
+    font-size: 0.72rem; color: var(--gray-500); cursor: pointer; display: flex;
+    align-items: center; justify-content: center; transition: all 0.3s; }
+  .ol-ab:hover { border-color: var(--warm); color: var(--warm); }
+  .ol-ab.del:hover { border-color: #c87a5a; color: #c87a5a; }
+  .ol-edit-input {
+    flex: 1; border: 1px solid var(--warm); padding: 6px 10px;
+    font-size: 0.88rem; font-family: inherit; outline: none; background: var(--warm-bg);
+  }
+
+  /* 自动生成标题标记 */
+  .auto-tag {
+    font-size: 0.55rem; letter-spacing: 0.2em; color: var(--warm); opacity: 0.6;
+    margin-left: 8px; padding: 1px 6px; border: 1px solid rgba(200,168,130,0.3);
+    vertical-align: middle;
+  }
+
+  /* ===== 风格栏 + 服务切换 ===== */
+  .tone-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 40px; border-bottom: 1px solid rgba(200,168,130,0.08);
+    flex-shrink: 0; position: relative; z-index: 110;
+  }
+  .tone-group { display: flex; gap: 4px; }
+  .tone-btn {
+    width: 32px; height: 32px; border: 1px solid rgba(200,168,130,0.15);
+    background: transparent; color: rgba(250,250,250,0.25);
+    cursor: pointer; font-size: 0.82rem; display: flex;
+    align-items: center; justify-content: center;
+    transition: all 0.3s cubic-bezier(0.22,1,0.36,1);
+    position: relative;
+  }
+  .tone-btn:hover { border-color: rgba(200,168,130,0.4); color: rgba(250,250,250,0.5); }
+  .tone-btn.active {
+    border-color: var(--warm); color: var(--warm);
+    background: rgba(200,168,130,0.08);
+  }
+  /* 悬浮标签 */
+  .tone-btn::after {
+    content: attr(data-label); position: absolute; bottom: -20px; left: 50%;
+    transform: translateX(-50%); font-size: 0.55rem; letter-spacing: 0.1em;
+    color: var(--warm); opacity: 0; transition: opacity 0.2s; white-space: nowrap;
+    pointer-events: none;
+  }
+  .tone-btn:hover::after, .tone-btn.active::after { opacity: 0.7; }
+
+
+  /* ===== 梗图缩略图（AI 卡片内）===== */
+  .meme-thumb-wrap {
+    margin-top: 12px; display: flex; align-items: center; gap: 12px;
+  }
+  .meme-thumb {
+    width: 80px; height: 80px; border-radius: 6px; object-fit: cover;
+    border: 1px solid rgba(200,168,130,0.2); cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+    opacity: 0; transform: scale(0.8);
+  }
+  .meme-thumb.loaded { opacity: 1; transform: scale(1); }
+  .meme-thumb:hover { transform: scale(1.1); border-color: var(--warm); box-shadow: 0 4px 20px rgba(200,168,130,0.2); }
+  .meme-quote {
+    font-family: "Noto Serif SC", serif; font-size: 0.82rem;
+    color: var(--warm); font-style: italic; flex: 1;
+    opacity: 0; transition: opacity 0.5s 0.3s;
+  }
+  .meme-quote.show { opacity: 1; }
+  .meme-loading { font-size: 0.68rem; color: rgba(250,250,250,0.3); }
+
+  /* ===== 梗图墙（全屏 Gallery）===== */
+  .gallery-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--black); z-index: 500;
+    opacity: 0; pointer-events: none; transition: opacity 0.5s;
+    overflow-y: auto; padding: 48px;
+  }
+  .gallery-overlay.open { opacity: 1; pointer-events: all; }
+
+  .gallery-header {
+    text-align: center; margin-bottom: 48px;
+  }
+  .gallery-title {
+    font-family: "Noto Serif SC", serif; font-size: 2rem;
+    color: var(--white); letter-spacing: 0.08em; margin-bottom: 8px;
+  }
+  .gallery-sub {
+    font-size: 0.72rem; color: var(--gray-500); letter-spacing: 0.2em;
+  }
+  .gallery-close {
+    position: fixed; top: 20px; right: 24px; z-index: 510;
+    width: 40px; height: 40px; border: 1px solid rgba(200,168,130,0.3);
+    background: rgba(26,26,26,0.8); backdrop-filter: blur(10px);
+    color: var(--warm); font-size: 1.4rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .gallery-close:hover { border-color: var(--warm); background: rgba(200,168,130,0.1); }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px; max-width: 1400px; margin: 0 auto;
+  }
+  .gallery-card {
+    position: relative; cursor: pointer; overflow: hidden;
+    border: 1px solid rgba(200,168,130,0.1);
+    transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+    opacity: 0; transform: translateY(20px);
+  }
+  .gallery-card.reveal { opacity: 1; transform: translateY(0); }
+  .gallery-card:hover { border-color: var(--warm); transform: translateY(-6px); box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+  .gallery-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .gallery-card-info {
+    padding: 14px 16px; background: rgba(30,30,30,0.95);
+  }
+  .gallery-card-quote {
+    font-family: "Noto Serif SC", serif; font-size: 0.88rem;
+    color: var(--warm-light); line-height: 1.6;
+  }
+  .gallery-card-num {
+    font-size: 0.6rem; color: var(--gray-500); margin-top: 6px;
+    letter-spacing: 0.15em;
+  }
+
+  /* ===== 幻灯片播放 ===== */
+  .slideshow-modal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10,10,10,0.97); z-index: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.4s;
+  }
+  .slideshow-modal.open { opacity: 1; pointer-events: all; }
+
+  .ss-close {
+    position: absolute; top: 20px; right: 24px;
+    width: 40px; height: 40px; border: 1px solid rgba(200,168,130,0.3);
+    background: transparent; color: var(--warm); font-size: 1.4rem;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s; z-index: 610;
+  }
+  .ss-close:hover { border-color: var(--warm); }
+
+  .ss-content {
+    display: flex; flex-direction: column; align-items: center;
+    max-width: 900px; width: 90%; gap: 32px;
+  }
+  .ss-image {
+    max-width: 100%; max-height: 55vh; object-fit: contain;
+    border: 1px solid rgba(200,168,130,0.15);
+    box-shadow: 0 20px 80px rgba(0,0,0,0.5);
+    transition: all 0.5s cubic-bezier(0.22,1,0.36,1);
+  }
+  .ss-text { text-align: center; max-width: 700px; }
+  .ss-quote {
+    font-family: "Noto Serif SC", serif; font-size: 1.8rem;
+    color: var(--warm-light); line-height: 1.6; margin-bottom: 20px;
+    position: relative; padding: 0 32px;
+  }
+  .ss-quote::before, .ss-quote::after {
+    font-family: Georgia, serif; font-size: 3rem; color: var(--warm);
+    opacity: 0.3; position: absolute;
+  }
+  .ss-quote::before { content: '\201C'; top: -10px; left: 0; }
+  .ss-quote::after { content: '\201D'; bottom: -20px; right: 0; }
+  .ss-transcript {
+    font-size: 0.85rem; color: var(--gray-500); line-height: 1.8;
+    border-top: 1px solid rgba(200,168,130,0.1); padding-top: 16px;
+  }
+  .ss-nav {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 48px; height: 48px; border: 1px solid rgba(200,168,130,0.2);
+    background: transparent; color: var(--warm); font-size: 1.2rem;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .ss-nav:hover { border-color: var(--warm); background: rgba(200,168,130,0.1); }
+  .ss-nav.prev { left: 24px; }
+  .ss-nav.next { right: 24px; }
+  .ss-counter {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    font-size: 0.72rem; color: var(--gray-500); letter-spacing: 0.2em;
+  }
+</style>
+</head>
+<body>
+
+<div class="slide">
+  <!-- 左侧：大纲大字展示 -->
+  <div class="slide-left">
+    <div class="outline-num" id="outlineNum">01</div>
+    <div class="outline-title" id="outlineTitle">准备开始</div>
+
+    <!-- 大纲缩略列表 -->
+    <div class="outline-toc" id="outlineToc">
+      <div class="toc-label">OUTLINE</div>
+    </div>
+
+    <!-- 左侧底部：转写字幕（渐隐滚动） -->
+    <div class="left-transcript" id="leftTranscript">
+      <div class="left-transcript-inner" id="tLines">
+        <div class="t-line" style="opacity:0.3">等待录音...</div>
+      </div>
+      <div class="left-transcript-fade-top"></div>
+      <div class="left-transcript-fade-bottom"></div>
+    </div>
+
+    <!-- 翻页 + 录音控制 -->
+    <div class="page-nav">
+      <button class="page-btn" onclick="prevOutline()">&larr;</button>
+      <span class="page-info" id="pageInfo">0 / 0</span>
+      <button class="page-btn" onclick="nextOutline()">&rarr;</button>
+      <span style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        <span class="rec-label" id="recStatus" style="font-size:0.68rem;color:rgba(250,250,250,0.35)">就绪</span>
+        <span class="rec-time" id="recTime" style="visibility:hidden;font-family:'Noto Serif SC',serif;font-size:0.72rem;color:var(--warm)">00:00</span>
+        <button class="rec-btn" id="recordBtn"><div class="rdot"></div></button>
+      </span>
+    </div>
+  </div>
+
+  <!-- 右侧：AI 内容 -->
+  <div class="slide-right">
+    <!-- 风格栏 -->
+    <div class="tone-bar">
+      <div class="tone-group">
+        <button class="tone-btn" data-tone="pro" data-label="专业" onclick="setTone('pro')">◇</button>
+        <button class="tone-btn active" data-tone="easy" data-label="通俗" onclick="setTone('easy')">●</button>
+        <button class="tone-btn" data-tone="meme" data-label="玩梗" onclick="setTone('meme')">☆</button>
+        <button class="tone-btn" data-tone="roast" data-label="吐槽" onclick="setTone('roast')">△</button>
+      </div>
+    </div>
+
+    <!-- AI 内容 -->
+    <div class="ai-area" id="aiArea">
+      <div class="left-meme" id="leftMeme"></div>
+      <div class="ai-empty" id="aiEmpty">等待演讲开始</div>
+    </div>
+  </div>
+</div>
+
+<!-- 工具栏 -->
+<div class="toolbar">
+  <span class="tb-i"><span class="tb-d" id="asrDot"></span>ASR</span>
+  <span class="tb-i"><span class="tb-d" id="llmDot"></span>LLM</span>
+  <span class="tb-i"><span class="tb-d" id="stbDot"></span>备选</span>
+  <span class="tb-i"><span class="tb-d" id="comfyDot"></span>ComfyUI</span>
+  <button class="tb-b" onclick="openGallery()">梗图墙</button>
+  <button class="tb-b" onclick="exportHTML()">导出HTML</button>
+  <button class="tb-b" onclick="exportMD()">导出MD</button>
+  <button class="tb-b" id="providerBtn" onclick="toggleProvider()" style="position:relative">☁ 云端</button>
+  <button class="tb-b" onclick="openDrawer()">设置</button>
+</div>
+
+<!-- 设置抽屉 -->
+<div class="dov" id="dov" onclick="closeDrawer()"></div>
+<div class="drw" id="drw">
+  <div class="drw-h">
+    <div class="drw-l" style="margin:0">演讲设置</div>
+    <div class="drw-x" onclick="closeDrawer()">&times;</div>
+  </div>
+  <div class="drw-b">
+    <div class="drw-s">
+      <div class="drw-l">演讲提纲</div>
+      <ul class="ol-list" id="olList"></ul>
+      <input class="di" id="olInput" placeholder="输入题目，回车添加" />
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">热词 / 专有名词</div>
+      <div class="dr" style="margin-bottom:8px">
+        <span style="font-size:0.78rem;color:var(--gray-500)" id="projLabel"></span>
+        <input class="di" id="newProjInput" placeholder="新项目" style="width:100px;margin:0;padding:6px 10px" />
+        <button class="dbs" onclick="addProject()">+</button>
+      </div>
+      <div class="hw-t" id="hwTags"></div>
+      <div class="dr">
+        <input class="di" id="hwInput" placeholder="输入专有名词" style="flex:1;margin:0" />
+        <button class="dbs" onclick="addHW()">+</button>
+      </div>
+      <div class="dh">格式：词 或 错误词=正确词</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">知识库</div>
+      <textarea class="dt" id="knowledgeArea" placeholder="粘贴知识库内容..."></textarea>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">方案管理</div>
+      <div class="dr" style="margin-bottom:8px">
+        <input class="di" id="schemaName" placeholder="方案名称" style="flex:1;margin:0" />
+        <button class="db" onclick="saveSchema()">保存方案</button>
+      </div>
+      <div id="schemaList" style="margin-bottom:8px"></div>
+      <div class="dh">方案保存提纲、热词、知识库配置到 localStorage</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">导出文档</div>
+      <div class="dr" style="gap:8px">
+        <button class="db" onclick="exportMD()">导出 Markdown</button>
+        <button class="db" onclick="exportHTML()">导出 HTML 文档</button>
+      </div>
+      <div class="dh">包含标题、演讲转写、AI 生成内容的完整文档</div>
+    </div>
+  </div>
+</div>
+
+<!-- 梗图墙 Gallery -->
+<div class="gallery-overlay" id="galleryOverlay">
+  <button class="gallery-close" onclick="closeGallery()">&times;</button>
+  <div class="gallery-header">
+    <div class="gallery-title">金句梗图墙</div>
+    <div class="gallery-sub">GOLDEN QUOTES &amp; MEMES</div>
+  </div>
+  <div class="gallery-grid" id="galleryGrid"></div>
+</div>
+
+<!-- 幻灯片播放 -->
+<div class="slideshow-modal" id="slideshowModal">
+  <button class="ss-close" onclick="closeSlideshow()">&times;</button>
+  <button class="ss-nav prev" onclick="ssNav(-1)">&larr;</button>
+  <button class="ss-nav next" onclick="ssNav(1)">&rarr;</button>
+  <div class="ss-content">
+    <img class="ss-image" id="ssImage" src="" alt="" />
+    <div class="ss-text">
+      <div class="ss-quote" id="ssQuote"></div>
+      <div class="ss-transcript" id="ssTranscript"></div>
+    </div>
+  </div>
+  <div class="ss-counter" id="ssCounter"></div>
+</div>
+
+<script>
+const ASR_URL = 'http://localhost:8099';
+const LLM_URL = 'http://localhost:8098';
+
+let recording = false, timerInterval, startTime = 0;
+let outlineItems = [], outlineIndex = -1, generateCount = 0;
+
+// 热词
+let projects = JSON.parse(localStorage.getItem('asr_projects') || '{}');
+let curProj = localStorage.getItem('asr_cur_proj') || '';
+if (!curProj || !projects[curProj]) {
+  if (!Object.keys(projects).length) { projects['default'] = []; curProj = 'default'; }
+  else curProj = Object.keys(projects)[0];
+  savePJ();
+}
+function savePJ() {
+  localStorage.setItem('asr_projects', JSON.stringify(projects));
+  localStorage.setItem('asr_cur_proj', curProj);
+  syncHW();
+}
+async function syncHW() {
+  const m = {};
+  (projects[curProj]||[]).forEach(w => {
+    if (w.includes('=')) { const [a,b] = w.split('='); m[a.trim()] = b.trim(); }
+    else m[w] = w;
+  });
+  try {
+    await fetch(`${ASR_URL}/hotwords`, { method: 'DELETE' });
+    if (Object.keys(m).length) await fetch(`${ASR_URL}/hotwords`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(m) });
+  } catch {}
+}
+
+// ===== 大纲 =====
+// autoTitles 记录哪些是自动生成的标题
+let autoTitles = new Set();
+// 每个标题对应的累积转写和生成内容（用于汇总）
+let titleTranscripts = {};  // { "标题": ["转写1", "转写2", ...] }
+let titleContents = {};     // { "标题": ["AI内容1", ...] }
+
+function renderOutline() {
+  const num = document.getElementById('outlineNum');
+  const titleEl = document.getElementById('outlineTitle');
+  const info = document.getElementById('pageInfo');
+  const toc = document.getElementById('outlineToc');
+
+  if (outlineItems.length === 0) {
+    num.textContent = '00';
+    titleEl.textContent = '开始演讲后自动生成标题';
+    info.textContent = '0 / 0';
+    toc.innerHTML = '<div class="toc-label">OUTLINE</div>';
+    return;
+  }
+
+  const idx = Math.max(0, Math.min(outlineIndex, outlineItems.length - 1));
+  outlineIndex = idx;
+  num.textContent = String(idx + 1).padStart(2, '0');
+  titleEl.textContent = outlineItems[idx];
+  info.textContent = `${idx + 1} / ${outlineItems.length}`;
+
+  toc.innerHTML = '<div class="toc-label">OUTLINE</div>' +
+    outlineItems.map((t, i) =>
+      `<div class="toc-item ${i === idx ? 'active' : ''}" onclick="goOutline(${i})">
+        <span class="toc-dot"></span>${t}${autoTitles.has(t) ? '<span class="auto-tag">AUTO</span>' : ''}
+      </div>`
+    ).join('');
+}
+
+// 双击左侧大标题进入编辑模式
+document.getElementById('outlineTitle').addEventListener('dblclick', () => {
+  if (outlineItems.length === 0) return;
+  const titleEl = document.getElementById('outlineTitle');
+  const curText = outlineItems[outlineIndex];
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'outline-title-input';
+  input.value = curText;
+  titleEl.style.display = 'none';
+  titleEl.parentNode.insertBefore(input, titleEl.nextSibling);
+  input.focus();
+  input.select();
+
+  function commit() {
+    const newText = input.value.trim();
+    if (newText && newText !== curText) {
+      // 更新关联数据
+      if (titleTranscripts[curText]) { titleTranscripts[newText] = titleTranscripts[curText]; delete titleTranscripts[curText]; }
+      if (titleContents[curText]) { titleContents[newText] = titleContents[curText]; delete titleContents[curText]; }
+      if (standbyCache[curText]) { standbyCache[newText] = standbyCache[curText]; delete standbyCache[curText]; }
+      autoTitles.delete(curText);
+      outlineItems[outlineIndex] = newText;
+    }
+    input.remove();
+    titleEl.style.display = '';
+    renderOutline();
+  }
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.value = curText; input.blur(); }
+  });
+});
+
+function goOutline(i) { outlineIndex = i; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); }
+function prevOutline() { if (outlineIndex > 0) { outlineIndex--; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); } }
+function nextOutline() { if (outlineIndex < outlineItems.length - 1) { outlineIndex++; renderOutline(); pregenStandby(); updateLeftMemeForOutline(); pregenMemeForTitle(); } }
+
+// 切换大纲时提前生成梗图
+async function pregenMemeForTitle() {
+  const title = outlineItems[outlineIndex];
+  if (!title || !comfyuiAvailable) return;
+  if (memeItems.some(m => m.title === title && (m.status === 'done' || m.status === 'polling' || m.status === 'generating'))) return;
+  triggerMemeGeneration(title, '', title, -1);
+}
+
+// 第一张梗图：根据全部大纲内容生成
+function genFirstMeme() {
+  if (!comfyuiAvailable || outlineItems.length === 0) return;
+  if (memeItems.length > 0) return; // 已经有了
+  const allTitles = outlineItems.join('，');
+  triggerMemeGeneration(allTitles, '', outlineItems[0], -1);
+}
+
+// 键盘翻页
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prevOutline();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextOutline();
+});
+
+renderOutline();
+// 页面加载后检查是否有大纲，有则生成第一张梗图
+setTimeout(() => genFirstMeme(), 3000);
+
+// ===== 抽屉 =====
+function openDrawer() {
+  document.getElementById('dov').classList.add('open');
+  document.getElementById('drw').classList.add('open');
+  renderDrw();
+}
+function closeDrawer() {
+  document.getElementById('dov').classList.remove('open');
+  document.getElementById('drw').classList.remove('open');
+}
+function renderDrw() {
+  document.getElementById('projLabel').textContent = curProj;
+  const ol = document.getElementById('olList');
+  ol.innerHTML = outlineItems.map((t, i) =>
+    `<li class="ol-i ${i === outlineIndex ? 'act' : ''}" data-idx="${i}">
+      <span class="ol-d"></span>
+      <span class="ol-t" onclick="goOutline(${i});renderDrw()">${t}${autoTitles.has(t) ? '<span class="auto-tag">AUTO</span>' : ''}</span>
+      <span class="ol-actions">
+        <button class="ol-ab" onclick="event.stopPropagation();editOutlineItem(${i})" title="编辑">&#9998;</button>
+        <button class="ol-ab del" onclick="event.stopPropagation();deleteOutlineItem(${i})" title="删除">&times;</button>
+      </span>
+    </li>`
+  ).join('');
+  const tags = document.getElementById('hwTags');
+  tags.innerHTML = (projects[curProj]||[]).map((w,i) =>
+    `<span class="hw">${w}<span class="x" onclick="rmHW(${i})">&times;</span></span>`
+  ).join('');
+}
+
+// 抽屉内编辑大纲项
+function editOutlineItem(i) {
+  const li = document.querySelector(`.ol-i[data-idx="${i}"]`);
+  if (!li) return;
+  const oldText = outlineItems[i];
+  li.innerHTML = `<input class="ol-edit-input" value="${oldText}" />`;
+  const input = li.querySelector('input');
+  input.focus(); input.select();
+
+  function commit() {
+    const newText = input.value.trim();
+    if (newText && newText !== oldText) {
+      if (titleTranscripts[oldText]) { titleTranscripts[newText] = titleTranscripts[oldText]; delete titleTranscripts[oldText]; }
+      if (titleContents[oldText]) { titleContents[newText] = titleContents[oldText]; delete titleContents[oldText]; }
+      if (standbyCache[oldText]) { standbyCache[newText] = standbyCache[oldText]; delete standbyCache[oldText]; }
+      autoTitles.delete(oldText);
+      outlineItems[i] = newText;
+    }
+    renderOutline(); renderDrw();
+  }
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.value = oldText; input.blur(); }
+  });
+}
+
+// 删除大纲项
+function deleteOutlineItem(i) {
+  const t = outlineItems[i];
+  delete titleTranscripts[t]; delete titleContents[t]; delete standbyCache[t];
+  autoTitles.delete(t);
+  outlineItems.splice(i, 1);
+  if (outlineIndex >= outlineItems.length) outlineIndex = outlineItems.length - 1;
+  if (outlineIndex < 0) outlineIndex = -1;
+  renderOutline(); renderDrw();
+}
+
+document.getElementById('olInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    outlineItems.push(e.target.value.trim());
+    if (outlineIndex < 0) outlineIndex = 0;
+    e.target.value = '';
+    renderOutline();
+    renderDrw();
+    pregenStandby();
+  }
+});
+
+function addProject() {
+  const inp = document.getElementById('newProjInput');
+  const n = inp.value.trim();
+  if (!n || projects[n]) return;
+  projects[n] = []; curProj = n; inp.value = '';
+  savePJ(); renderDrw();
+}
+function addHW() {
+  const inp = document.getElementById('hwInput');
+  const v = inp.value.trim();
+  if (!v) return;
+  if (!projects[curProj]) projects[curProj] = [];
+  projects[curProj].push(v); inp.value = '';
+  savePJ(); renderDrw();
+}
+document.getElementById('hwInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addHW(); });
+function rmHW(i) { projects[curProj].splice(i, 1); savePJ(); renderDrw(); }
+
+// ===== 服务状态 =====
+let comfyuiAvailable = false;
+async function chk() {
+  try { const r = await fetch(`${ASR_URL}/health`); const d = await r.json(); document.getElementById('asrDot').className = d.model_loaded ? 'tb-d ok' : 'tb-d'; } catch { document.getElementById('asrDot').className = 'tb-d err'; }
+  try {
+    const r = await fetch(`${LLM_URL}/health`); const d = await r.json();
+    document.getElementById('llmDot').className = 'tb-d ok';
+    comfyuiAvailable = d.comfyui === true;
+    document.getElementById('comfyDot').className = comfyuiAvailable ? 'tb-d ok' : 'tb-d err';
+  } catch { document.getElementById('llmDot').className = 'tb-d err'; document.getElementById('comfyDot').className = 'tb-d err'; }
+  // 备选状态
+  const curTitle = outlineItems[outlineIndex];
+  if (curTitle && standbyCache[curTitle]) document.getElementById('stbDot').className = 'tb-d ok';
+  else if (curTitle && standbyGenerating.has(curTitle)) document.getElementById('stbDot').className = 'tb-d';
+  else document.getElementById('stbDot').className = 'tb-d err';
+}
+chk(); setInterval(chk, 3000);
+
+// ========================================================
+// ===== AudioWorklet + 增强 VAD 录音系统 =====
+// 借鉴 RealtimeSTT: RMS VAD + 前置缓冲 + 更短静默阈值
+// 借鉴百聆: AudioWorklet 直出 WAV，跳过 ffmpeg
+// 借鉴 Pipecat: 转写累积触发 LLM
+// ========================================================
+
+// VAD 参数（借鉴 RealtimeSTT 的参数设计）
+const VAD_RMS_THRESHOLD = 0.015;   // RMS 能量阈值（比 FFT 音量更稳定）
+const VAD_SILENCE_MS = 800;        // 静默切段时间（从 1.5s 降到 0.8s，Silero 兜底）
+const VAD_MIN_SPEECH_MS = 400;     // 最短语音段
+const VAD_MAX_SPEECH_MS = 15000;   // 最长语音段
+const PRE_BUFFER_DURATION = 0.5;   // 前置缓冲秒数（借鉴 RealtimeSTT）
+
+// 转写累积参数（借鉴 Pipecat 的句子级缓冲策略）
+const ACCUM_MIN_CHARS = 25;        // 累积至少 N 字才触发 LLM
+const ACCUM_MAX_WAIT_MS = 6000;    // 最长等待时间，超时立即触发
+const ACCUM_IDLE_MS = 3000;        // 连续 N 秒无新转写，触发 LLM
+
+let aStream, aCtx, workletNode, analyserNode;
+let isSpeaking = false, silenceStart = 0, speechStart = 0;
+// PCM 缓冲（借鉴 RealtimeSTT 的多级缓冲策略）
+let preBuffer = [];      // 前置环形缓冲（0.5s）
+let speechBuffer = [];   // 当前语音段 PCM
+let nativeSampleRate = 48000;
+
+// 转写累积缓冲（借鉴 Pipecat 的 Frame 累积机制）
+let transcriptAccum = [];         // 累积的转写片段
+let lastTranscriptTime = 0;       // 上次收到转写的时间
+let lastLLMTriggerTime = 0;       // 上次触发 LLM 的时间
+let accumTimer = null;            // 累积超时定时器
+let recentTranscripts = [];       // 最近 5 条转写（作为上下文窗口）
+
+const rBtn = document.getElementById('recordBtn');
+const rStat = document.getElementById('recStatus');
+const rTime = document.getElementById('recTime');
+
+rBtn.addEventListener('click', () => { if (!recording) startRec(); else stopRec(); });
+
+async function startRec() {
+  try {
+    aStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    recording = true; startTime = Date.now(); isSpeaking = false;
+
+    // 创建 AudioContext（尝试 16kHz，失败则用默认采样率）
+    try {
+      aCtx = new AudioContext({ sampleRate: 16000 });
+    } catch {
+      aCtx = new AudioContext();
+    }
+    nativeSampleRate = aCtx.sampleRate;
+    console.log(`[音频] 采样率: ${nativeSampleRate}Hz`);
+
+    const src = aCtx.createMediaStreamSource(aStream);
+
+    // Analyser 用于 UI 音量显示
+    analyserNode = aCtx.createAnalyser();
+    analyserNode.fftSize = 512;
+    analyserNode.smoothingTimeConstant = 0.3;
+    src.connect(analyserNode);
+
+    // AudioWorklet 捕获原始 PCM（借鉴百聆的 PCM 直出方案）
+    await aCtx.audioWorklet.addModule('pcm_processor.js');
+    workletNode = new AudioWorkletNode(aCtx, 'pcm-processor');
+    src.connect(workletNode);
+
+    workletNode.port.onmessage = (e) => {
+      if (!recording) return;
+      const pcm = e.data.pcm;
+
+      // 前置环形缓冲（借鉴 RealtimeSTT 的 pre_recording_buffer）
+      preBuffer.push(new Float32Array(pcm));
+      const maxPreChunks = Math.ceil(PRE_BUFFER_DURATION * nativeSampleRate / 128);
+      while (preBuffer.length > maxPreChunks) preBuffer.shift();
+
+      // RMS 能量 VAD（比 FFT 音量更可靠）
+      const rms = Math.sqrt(pcm.reduce((s, v) => s + v * v, 0) / pcm.length);
+      const now = Date.now();
+
+      if (rms >= VAD_RMS_THRESHOLD) {
+        if (!isSpeaking) {
+          // 语音开始：把前置缓冲加进来（不丢句首）
+          isSpeaking = true; speechStart = now;
+          speechBuffer = [...preBuffer]; // 包含前 0.5s
+          rStat.textContent = '录音中...';
+        } else {
+          speechBuffer.push(new Float32Array(pcm));
+        }
+        silenceStart = 0;
+      } else if (isSpeaking) {
+        speechBuffer.push(new Float32Array(pcm)); // 静默部分也录进去
+        if (!silenceStart) silenceStart = now;
+        else if (now - silenceStart >= VAD_SILENCE_MS) cutSegment();
+      }
+
+      // 最大时长保护
+      if (isSpeaking && now - speechStart >= VAD_MAX_SPEECH_MS) cutSegment();
+    };
+
+    rBtn.classList.add('recording'); rStat.textContent = '等待说话...'; rTime.style.visibility = 'visible';
+    timerInterval = setInterval(() => {
+      const s = Math.floor((Date.now() - startTime) / 1000);
+      rTime.textContent = `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+    }, 200);
+    document.getElementById('tLines').innerHTML = '';
+    transcriptAccum = [];
+    recentTranscripts = [];
+  } catch (err) { rStat.textContent = '麦克风被拒绝'; console.error(err); }
+}
+
+function cutSegment() {
+  if (!isSpeaking) return;
+  isSpeaking = false; silenceStart = 0; rStat.textContent = '等待说话...';
+
+  const dur = Date.now() - speechStart;
+  if (dur < VAD_MIN_SPEECH_MS || speechBuffer.length === 0) {
+    speechBuffer = [];
+    return;
+  }
+
+  // 合并 PCM 块并编码为 WAV（跳过 ffmpeg，借鉴百聆方案）
+  const totalSamples = speechBuffer.reduce((s, b) => s + b.length, 0);
+  const merged = new Float32Array(totalSamples);
+  let offset = 0;
+  for (const chunk of speechBuffer) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  speechBuffer = [];
+
+  // 降采样到 16kHz（如果需要）
+  const pcm16k = nativeSampleRate === 16000 ? merged : downsample(merged, nativeSampleRate, 16000);
+
+  // 编码 WAV 并发送（直接发 WAV，不经过 webm/ffmpeg）
+  const wavBlob = encodeWAV(pcm16k, 16000);
+  sendASR(wavBlob);
+}
+
+// 降采样（线性插值）
+function downsample(buffer, fromRate, toRate) {
+  if (fromRate === toRate) return buffer;
+  const ratio = fromRate / toRate;
+  const newLen = Math.round(buffer.length / ratio);
+  const result = new Float32Array(newLen);
+  for (let i = 0; i < newLen; i++) {
+    const idx = i * ratio;
+    const lo = Math.floor(idx);
+    const hi = Math.min(lo + 1, buffer.length - 1);
+    const frac = idx - lo;
+    result[i] = buffer[lo] * (1 - frac) + buffer[hi] * frac;
+  }
+  return result;
+}
+
+// Float32 PCM → WAV Blob（16-bit）
+function encodeWAV(samples, sampleRate) {
+  const numSamples = samples.length;
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buffer);
+  // RIFF header
+  writeStr(view, 0, 'RIFF');
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(view, 8, 'WAVE');
+  // fmt chunk
+  writeStr(view, 12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);     // PCM
+  view.setUint16(22, 1, true);     // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);     // block align
+  view.setUint16(34, 16, true);    // bits per sample
+  // data chunk
+  writeStr(view, 36, 'data');
+  view.setUint32(40, numSamples * 2, true);
+  for (let i = 0; i < numSamples; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+function writeStr(view, offset, str) {
+  for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+}
+
+function stopRec() {
+  recording = false;
+  // 如果正在说话，先切最后一段
+  if (isSpeaking) cutSegment();
+  // 触发剩余累积的转写
+  flushAccum();
+  endRec();
+}
+
+function endRec() {
+  isSpeaking = false;
+  if (workletNode) { workletNode.disconnect(); workletNode = null; }
+  if (aStream) { aStream.getTracks().forEach(t => t.stop()); aStream = null; }
+  if (aCtx) { aCtx.close(); aCtx = null; }
+  clearInterval(timerInterval);
+  if (accumTimer) { clearTimeout(accumTimer); accumTimer = null; }
+  rBtn.classList.remove('recording'); rStat.textContent = '就绪'; rTime.style.visibility = 'hidden';
+  preBuffer = []; speechBuffer = [];
+}
+
+// ===== ASR 发送（使用新的 WAV 直传接口）=====
+async function sendASR(wavBlob) {
+  try {
+    const res = await fetch(`${ASR_URL}/transcribe_wav`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: wavBlob,
+    });
+    const data = await res.json();
+
+    // Silero VAD 在服务端二次验证（借鉴 RealtimeSTT 双层 VAD）
+    if (data.vad === false) {
+      console.log(`[VAD] 服务端判定非语音: ${data.reason || 'no_speech'}`);
+      return;
+    }
+
+    if (data.text && data.text.trim()) {
+      addTLine(data.text);
+      // 转写累积（借鉴 Pipecat 的句子级缓冲）
+      accumulateTranscript(data.text);
+    }
+  } catch (e) { console.error('[ASR] 请求失败:', e); }
+}
+
+// ===== 转写累积触发 LLM（借鉴 Pipecat Frame 缓冲策略）=====
+// 不再每个片段都触发 LLM，而是累积足够内容后一次性触发
+function accumulateTranscript(text) {
+  transcriptAccum.push(text);
+  lastTranscriptTime = Date.now();
+
+  recentTranscripts.push(text);
+  if (recentTranscripts.length > 8) recentTranscripts.shift();
+
+  // 每 6 句触发一次金句生成
+  if (transcriptAccum.length >= 6) {
+    flushAccum();
+  } else {
+    // 空闲超时兜底
+    if (accumTimer) clearTimeout(accumTimer);
+    accumTimer = setTimeout(() => {
+      if (transcriptAccum.length > 0) flushAccum();
+    }, ACCUM_IDLE_MS);
+  }
+}
+
+function flushAccum() {
+  if (transcriptAccum.length === 0) return;
+  if (accumTimer) { clearTimeout(accumTimer); accumTimer = null; }
+
+  // 合并累积文本 + 上下文窗口
+  const currentText = transcriptAccum.join('');
+  const contextText = recentTranscripts.slice(0, -transcriptAccum.length).join(' ');
+  transcriptAccum = [];
+  lastLLMTriggerTime = Date.now();
+
+  console.log(`[累积] 触发 LLM: ${currentText.length} 字 (上下文: ${contextText.length} 字)`);
+  genAI(currentText, contextText);
+}
+
+function addTLine(text) {
+  const box = document.getElementById('tLines');
+  const line = document.createElement('div');
+  line.className = 't-line';
+  line.textContent = text;
+  box.appendChild(line);
+  // 只保留最近 4 条，旧的自动移除（渐隐效果靠 CSS nth-last-child）
+  const lines = box.querySelectorAll('.t-line');
+  if (lines.length > 4) lines[0].remove();
+}
+
+// ===== 备选内容预生成系统 =====
+const standbyCache = {};
+let standbyGenerating = new Set();
+
+async function pregenStandby() {
+  const title = outlineItems[outlineIndex];
+  if (!title || standbyCache[title] || standbyGenerating.has(title)) return;
+
+  const knowledge = document.getElementById('knowledgeArea').value;
+  if (!knowledge.trim()) return;
+
+  standbyGenerating.add(title);
+  console.log(`[备选] 预生成: ${title}`);
+
+  try {
+    const res = await fetch(`${LLM_URL}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title,
+        transcript: `请围绕"${title}"这个主题，基于知识库内容生成演讲补充要点`,
+        knowledge,
+      }),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let text = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const line of dec.decode(value).split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.text) text += d.text;
+        } catch {}
+      }
+    }
+    if (text.trim()) {
+      standbyCache[title] = text.trim();
+      console.log(`[备选] 完成: ${title} (${text.length}字)`);
+    }
+  } catch (e) {
+    console.error(`[备选] 失败: ${title}`, e);
+  }
+  standbyGenerating.delete(title);
+  pregenNext();
+}
+
+function pregenNext() {
+  const nextIdx = outlineIndex + 1;
+  if (nextIdx < outlineItems.length) {
+    const nextTitle = outlineItems[nextIdx];
+    if (!standbyCache[nextTitle] && !standbyGenerating.has(nextTitle)) {
+      const knowledge = document.getElementById('knowledgeArea').value;
+      if (knowledge.trim()) {
+        setTimeout(() => {
+          if (!standbyCache[nextTitle]) {
+            const savedIdx = outlineIndex;
+            outlineIndex = nextIdx;
+            pregenStandby();
+            outlineIndex = savedIdx;
+          }
+        }, 2000);
+      }
+    }
+  }
+}
+
+function showStandby(body, meta, text, label) {
+  const chars = [...text];
+  let i = 0;
+  const area = document.getElementById('aiArea');
+  function tick() {
+    if (i >= chars.length) { meta.textContent = `备选 / ${chars.length} 字`; return; }
+    const batch = Math.min(3, chars.length - i);
+    for (let j = 0; j < batch; j++) mcA(body, chars[i++]);
+    area.scrollTop = area.scrollHeight;
+    setTimeout(tick, 30);
+  }
+  tick();
+}
+
+// ===== AI 生成（带上下文窗口 + 超时降级）=====
+const SC = '零一二三四五六七八九十百千万亿天地人和的是在不了有大这主中上为们到说时要就出会也你对生能而子那得于着下自之年过发后作里用道行所然家种事成方多经么去法学如都同现当没动面起看';
+const FALLBACK_TIMEOUT = 3000;
+
+async function genAI(transcript, contextText) {
+  generateCount++;
+  const idx = generateCount;
+  const empty = document.getElementById('aiEmpty');
+  if (empty) empty.remove();
+
+  const area = document.getElementById('aiArea');
+  const card = document.createElement('div');
+  card.className = 'ai-card';
+  const label = outlineItems[outlineIndex] || '';
+  card.innerHTML = `
+    <div class="ai-card-body" id="ab${idx}"></div>
+    <div class="ai-card-meta" id="am${idx}"></div>
+  `;
+  // 清空旧金句卡片（不动梗图）
+  area.querySelectorAll('.ai-card').forEach(c => c.remove());
+  area.appendChild(card);
+
+  const body = document.getElementById(`ab${idx}`);
+  const meta = document.getElementById(`am${idx}`);
+  const t0 = Date.now();
+  _mcCount = 0; // 重置渐显计数器
+  let cc = 0, gotContent = false, usedFallback = false;
+  let generatedText = '';  // 收集生成的完整文本
+
+  const fallbackTimer = setTimeout(() => {
+    if (!gotContent && !usedFallback && standbyCache[label]) {
+      usedFallback = true;
+      console.log(`[降级] 实时超时，切换备选: ${label}`);
+      showStandby(body, meta, standbyCache[label], label);
+    }
+  }, FALLBACK_TIMEOUT);
+
+  const fullTranscript = contextText
+    ? `[前文] ${contextText}\n[当前] ${transcript}`
+    : transcript;
+
+  try {
+    const controller = new AbortController();
+    const res = await fetch(`${LLM_URL}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: label,
+        transcript: fullTranscript,
+        knowledge: document.getElementById('knowledgeArea').value,
+        tone: currentTone,
+        provider: currentProvider,
+      }),
+      signal: controller.signal,
+    });
+
+    if (usedFallback) { controller.abort(); return; }
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    while (true) {
+      if (usedFallback) { reader.cancel(); break; }
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const line of dec.decode(value).split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.text && !usedFallback) {
+            if (!gotContent) { gotContent = true; clearTimeout(fallbackTimer); }
+            generatedText += d.text;
+            for (const ch of d.text) mcA(body, ch, cc++);
+            area.scrollTop = area.scrollHeight;
+          }
+          if (d.done && !usedFallback) {
+            meta.textContent = `${((Date.now()-t0)/1000).toFixed(1)}s / ${cc} 字`;
+          }
+        } catch {}
+      }
+    }
+  } catch (e) {
+    clearTimeout(fallbackTimer);
+    if (!usedFallback) {
+      if (standbyCache[label]) {
+        usedFallback = true;
+        showStandby(body, meta, standbyCache[label], label);
+      } else {
+        body.textContent = '生成失败';
+        meta.textContent = '';
+      }
+    }
+  }
+
+  // ===== 内容生成完成后：记录内容 + 自动生成标题 =====
+  const curLabel = outlineItems[outlineIndex] || '';
+
+  // 记录转写和 AI 内容（用于导出）
+  if (curLabel) {
+    if (!titleTranscripts[curLabel]) titleTranscripts[curLabel] = [];
+    titleTranscripts[curLabel].push(transcript);
+    if (!titleContents[curLabel]) titleContents[curLabel] = [];
+    titleContents[curLabel].push(generatedText || (usedFallback ? standbyCache[curLabel] : ''));
+  }
+
+  // 无标题时自动生成（后台调用 /summarize）
+  if (!curLabel && transcript.length >= 10) {
+    autoGenerateTitle(transcript, generatedText, idx);
+  }
+  // 有标题但是第一次生成内容，也追记录
+  if (curLabel && !titleTranscripts[curLabel]) {
+    titleTranscripts[curLabel] = [transcript];
+    titleContents[curLabel] = [generatedText];
+  }
+
+  // 触发梗图生成（后台异步，不阻塞 UI）
+  triggerMemeGeneration(transcript, generatedText, curLabel || '演讲片段', idx);
+}
+
+// 后台调用 /summarize 自动生成标题
+async function autoGenerateTitle(transcript, content, cardIdx) {
+  try {
+    console.log('[标题] 自动生成中...');
+    const res = await fetch(`${LLM_URL}/summarize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        transcript,
+        content,
+        existing_titles: outlineItems,
+      }),
+    });
+    const data = await res.json();
+    if (data.title) {
+      const title = data.title;
+      console.log(`[标题] 自动生成: ${title}`);
+      autoTitles.add(title);
+      outlineItems.push(title);
+      if (outlineIndex < 0) outlineIndex = 0;
+      else outlineIndex = outlineItems.length - 1;
+
+      // 记录内容到新标题下
+      titleTranscripts[title] = [transcript];
+      titleContents[title] = [content];
+
+      renderOutline();
+      // 更新卡片标签
+      const labelEl = document.querySelector(`#ab${cardIdx}`)?.previousElementSibling;
+      if (labelEl) labelEl.textContent = `${String(cardIdx).padStart(2,'0')} / ${title}`;
+    }
+  } catch (e) { console.error('[标题] 自动生成失败:', e); }
+}
+
+let _lastWasBr = false;
+let _mcCount = 0;
+function mcA(el, ch) {
+  // 先处理换行和空格
+  if (ch === '\n') {
+    if (_lastWasBr) return;
+    _lastWasBr = true;
+    el.appendChild(document.createElement('br'));
+    return;
+  }
+  _lastWasBr = false;
+  if (ch === ' ') { el.appendChild(document.createTextNode(' ')); return; }
+  // 过滤符号和 emoji
+  const code = ch.codePointAt(0);
+  const isCJK = code >= 0x4E00 && code <= 0x9FFF;
+  const isCJKPunct = (code >= 0x3000 && code <= 0x303F) || (code >= 0xFF00 && code <= 0xFFEF);
+  const isASCII = code >= 0x21 && code <= 0x7E;
+  if (!(isCJK || isCJKPunct || isASCII)) return;
+  if ('`~!@$%^&*#>|\\[]{}=+'.includes(ch)) return;
+  const s = document.createElement('span');
+  s.className = 'mc s0';
+  s.textContent = ch;
+  el.appendChild(s);
+  // 每个字依次延迟，从下往上缓慢渐显
+  const delay = (_mcCount++) * 40;
+  setTimeout(() => { s.className = 'mc s2'; }, delay + 50);
+}
+
+// ===== 方案管理（保存/加载提纲+热词+知识库）=====
+function getSchemas() { return JSON.parse(localStorage.getItem('ppt_schemas') || '{}'); }
+function saveSchemas(s) { localStorage.setItem('ppt_schemas', JSON.stringify(s)); }
+
+function saveSchema() {
+  const name = document.getElementById('schemaName').value.trim();
+  if (!name) return;
+  const schemas = getSchemas();
+  schemas[name] = {
+    outlineItems: [...outlineItems],
+    autoTitles: [...autoTitles],
+    hotwords: { ...projects },
+    curProj,
+    knowledge: document.getElementById('knowledgeArea').value,
+    titleTranscripts: { ...titleTranscripts },
+    titleContents: { ...titleContents },
+    savedAt: new Date().toISOString(),
+  };
+  saveSchemas(schemas);
+  document.getElementById('schemaName').value = '';
+  renderSchemaList();
+  console.log(`[方案] 已保存: ${name}`);
+}
+
+function loadSchema(name) {
+  const schemas = getSchemas();
+  const s = schemas[name];
+  if (!s) return;
+  outlineItems = s.outlineItems || [];
+  autoTitles = new Set(s.autoTitles || []);
+  if (s.hotwords) { Object.assign(projects, s.hotwords); }
+  if (s.curProj) curProj = s.curProj;
+  if (s.knowledge) document.getElementById('knowledgeArea').value = s.knowledge;
+  if (s.titleTranscripts) Object.assign(titleTranscripts, s.titleTranscripts);
+  if (s.titleContents) Object.assign(titleContents, s.titleContents);
+  outlineIndex = outlineItems.length > 0 ? 0 : -1;
+  savePJ(); renderOutline(); renderDrw(); renderSchemaList();
+  console.log(`[方案] 已加载: ${name}`);
+}
+
+function deleteSchema(name) {
+  const schemas = getSchemas();
+  delete schemas[name];
+  saveSchemas(schemas);
+  renderSchemaList();
+}
+
+function renderSchemaList() {
+  const el = document.getElementById('schemaList');
+  if (!el) return;
+  const schemas = getSchemas();
+  const keys = Object.keys(schemas);
+  if (keys.length === 0) { el.innerHTML = ''; return; }
+  el.innerHTML = keys.map(name => {
+    const s = schemas[name];
+    const date = s.savedAt ? new Date(s.savedAt).toLocaleString('zh-CN') : '';
+    return `<div class="dr" style="margin-bottom:4px">
+      <span style="font-size:0.82rem;color:var(--dark);flex:1">${name} <span style="font-size:0.68rem;color:var(--gray-500)">${date}</span></span>
+      <button class="ol-ab" onclick="loadSchema('${name}')" title="加载">&#8631;</button>
+      <button class="ol-ab del" onclick="deleteSchema('${name}')" title="删除">&times;</button>
+    </div>`;
+  }).join('');
+}
+
+// ===== 导出功能 =====
+
+// 导出 Markdown 文档
+function exportMD() {
+  let md = `# 演讲记录\n\n`;
+  md += `> 导出时间：${new Date().toLocaleString('zh-CN')}\n\n`;
+  md += `---\n\n`;
+
+  if (outlineItems.length === 0) {
+    md += `*暂无大纲内容*\n`;
+  } else {
+    outlineItems.forEach((title, i) => {
+      md += `## ${String(i+1).padStart(2,'0')}. ${title}\n\n`;
+
+      // 演讲转写
+      const transcripts = titleTranscripts[title] || [];
+      if (transcripts.length > 0) {
+        md += `### 演讲内容\n\n`;
+        transcripts.forEach(t => { md += `${t}\n\n`; });
+      }
+
+      // AI 生成内容
+      const contents = titleContents[title] || [];
+      if (contents.length > 0) {
+        md += `### AI 补充\n\n`;
+        contents.forEach(c => {
+          if (c.trim()) md += `${c}\n\n`;
+        });
+      }
+
+      md += `---\n\n`;
+    });
+  }
+
+  // 也收集页面上实际显示的 AI 卡片内容
+  const cards = document.querySelectorAll('.ai-card');
+  if (cards.length > 0 && outlineItems.length === 0) {
+    md += `## AI 生成内容\n\n`;
+    cards.forEach(card => {
+      const label = card.querySelector('.ai-card-label')?.textContent || '';
+      const body = card.querySelector('.ai-card-body')?.textContent || '';
+      if (body.trim()) {
+        md += `### ${label}\n\n${body}\n\n---\n\n`;
+      }
+    });
+  }
+
+  downloadFile(`演讲记录_${formatDateForFile()}.md`, md, 'text/markdown;charset=utf-8');
+}
+
+// 导出 HTML 文档（建筑极简风格）
+function exportHTML() {
+  const now = new Date().toLocaleString('zh-CN');
+  let sections = '';
+
+  if (outlineItems.length > 0) {
+    outlineItems.forEach((title, i) => {
+      const transcripts = titleTranscripts[title] || [];
+      const contents = titleContents[title] || [];
+
+      let transcriptHTML = '';
+      if (transcripts.length > 0) {
+        transcriptHTML = `<div class="section-sub">
+          <div class="sub-label">TRANSCRIPT / 演讲转写</div>
+          ${transcripts.map(t => `<p class="transcript-text">${escapeHTML(t)}</p>`).join('')}
+        </div>`;
+      }
+
+      let contentHTML = '';
+      if (contents.length > 0) {
+        const validContents = contents.filter(c => c.trim());
+        if (validContents.length > 0) {
+          contentHTML = `<div class="section-sub">
+            <div class="sub-label">AI INSIGHT / AI 补充</div>
+            ${validContents.map(c => `<div class="ai-text">${escapeHTML(c)}</div>`).join('')}
+          </div>`;
+        }
+      }
+
+      sections += `
+        <section class="doc-section">
+          <div class="section-num">${String(i+1).padStart(2,'0')}</div>
+          <h2 class="section-title">${escapeHTML(title)}</h2>
+          ${transcriptHTML}
+          ${contentHTML}
+        </section>`;
+    });
+  }
+
+  // 页面上的 AI 卡片作为补充
+  const cards = document.querySelectorAll('.ai-card');
+  if (cards.length > 0 && outlineItems.length === 0) {
+    cards.forEach((card, i) => {
+      const label = card.querySelector('.ai-card-label')?.textContent || '';
+      const body = card.querySelector('.ai-card-body')?.textContent || '';
+      if (body.trim()) {
+        sections += `
+          <section class="doc-section">
+            <div class="section-num">${String(i+1).padStart(2,'0')}</div>
+            <h2 class="section-title">${escapeHTML(label)}</h2>
+            <div class="section-sub">
+              <div class="ai-text">${escapeHTML(body)}</div>
+            </div>
+          </section>`;
+      }
+    });
+  }
+
+  const html = `<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>演讲记录</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+  :root {
+    --black: #1a1a1a; --dark: #2d2d2d; --gray-700: #555; --gray-500: #888;
+    --gray-300: #bbb; --gray-100: #e8e8e8; --white: #fafafa;
+    --warm: #c8a882; --warm-light: #e8d5c0; --warm-bg: #f5f0eb;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--white); color: var(--dark);
+    line-height: 1.8; max-width: 900px; margin: 0 auto; padding: 80px 48px;
+  }
+  .doc-header {
+    text-align: center; margin-bottom: 80px; padding-bottom: 48px;
+    border-bottom: 1px solid var(--gray-100); position: relative;
+  }
+  .doc-header::before {
+    content: ''; position: absolute; top: -40px; left: 50%;
+    transform: translateX(-50%); width: 60px; height: 3px; background: var(--warm);
+  }
+  .doc-title {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2.4rem; font-weight: 400; letter-spacing: 0.06em;
+    color: var(--black); margin-bottom: 16px;
+  }
+  .doc-meta {
+    font-size: 0.78rem; color: var(--gray-500); letter-spacing: 0.1em;
+  }
+  .doc-section {
+    margin-bottom: 64px; padding-bottom: 48px;
+    border-bottom: 1px solid var(--gray-100); position: relative;
+  }
+  .doc-section::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 32px; height: 2px; background: var(--warm);
+  }
+  .section-num {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 3rem; font-weight: 700; color: var(--warm);
+    opacity: 0.2; line-height: 1; margin-bottom: 8px;
+  }
+  .section-title {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 1.6rem; font-weight: 400; color: var(--black);
+    letter-spacing: 0.04em; margin-bottom: 24px;
+  }
+  .section-sub { margin-bottom: 24px; }
+  .sub-label {
+    font-size: 0.62rem; letter-spacing: 0.35em; color: var(--warm);
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .transcript-text {
+    font-size: 0.95rem; color: var(--gray-700); line-height: 1.9;
+    margin-bottom: 8px; padding-left: 16px;
+    border-left: 2px solid var(--warm-light);
+  }
+  .ai-text {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 1.1rem; color: var(--dark); line-height: 2;
+    margin-bottom: 12px; white-space: pre-wrap;
+  }
+  .doc-footer {
+    text-align: center; padding-top: 32px; margin-top: 48px;
+    border-top: 1px solid var(--gray-100);
+    font-size: 0.72rem; color: var(--gray-300); letter-spacing: 0.15em;
+  }
+  @media print {
+    body { padding: 40px 32px; }
+    .doc-section { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+  <header class="doc-header">
+    <h1 class="doc-title">演讲记录</h1>
+    <div class="doc-meta">${now}</div>
+  </header>
+  ${sections}
+  <footer class="doc-footer">
+    AI 演讲辅助系统 — 自动生成
+  </footer>
+</body>
+</html>`;
+
+  downloadFile(`演讲记录_${formatDateForFile()}.html`, html, 'text/html;charset=utf-8');
+}
+
+// 工具函数
+function escapeHTML(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function formatDateForFile() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  console.log(`[导出] ${filename}`);
+}
+
+// ===== 金句梗图生成系统 =====
+// 每个单元生成完后，后台提取金句 + 调用 ComfyUI 生成卡通梗图
+const memeItems = [];  // [{quote, prompt, imageUrl, transcript, title, cardIdx, status}]
+
+async function triggerMemeGeneration(transcript, content, title, cardIdx) {
+  if (!comfyuiAvailable) {
+    console.log('[梗图] ComfyUI 不可用，跳过');
+    return;
+  }
+  if (!transcript || transcript.length < 15) return;
+
+  const memeIdx = memeItems.length;
+  const item = { quote: '', prompt: '', imageUrl: '', transcript, title, cardIdx, status: 'extracting' };
+  memeItems.push(item);
+
+  // 在 AI 卡片内添加梗图占位
+  const cardBody = document.getElementById(`ab${cardIdx}`);
+  if (cardBody) {
+    const wrap = document.createElement('div');
+    wrap.className = 'meme-thumb-wrap';
+    wrap.id = `meme-wrap-${memeIdx}`;
+    wrap.innerHTML = `<span class="meme-loading" id="meme-status-${memeIdx}">提取金句中...</span>`;
+    cardBody.parentElement.appendChild(wrap);
+  }
+
+  // 第1步：提取金句 + 图片描述
+  try {
+    const res = await fetch(`${LLM_URL}/golden_quote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transcript, content, title }),
+    });
+    const data = await res.json();
+    if (data.error) { updateMemeStatus(memeIdx, '金句提取失败'); return; }
+
+    item.quote = data.quote || '';
+    item.prompt = data.prompt || '';
+    item.status = 'generating';
+    updateMemeStatus(memeIdx, '生成梗图中...');
+    console.log(`[梗图] 金句: ${item.quote}`);
+
+    // 第2步：调用 ComfyUI 生成图片
+    const imgRes = await fetch(`${LLM_URL}/gen_image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: item.prompt }),
+    });
+    const imgData = await imgRes.json();
+    if (imgData.error) { updateMemeStatus(memeIdx, `生成失败: ${imgData.error}`); return; }
+
+    const promptId = imgData.prompt_id;
+
+    // 第3步：轮询等待图片完成
+    item.status = 'polling';
+    for (let i = 0; i < 120; i++) {
+      await sleep(1000);
+      try {
+        const statusRes = await fetch(`${LLM_URL}/gen_image_status/${promptId}`);
+        const statusData = await statusRes.json();
+        if (statusData.status === 'done') {
+          item.imageUrl = `${LLM_URL}${statusData.image_url}`;
+          item.status = 'done';
+          showMemeThumbnail(memeIdx);
+          console.log(`[梗图] 完成: ${item.imageUrl}`);
+          return;
+        } else if (statusData.status === 'error') {
+          updateMemeStatus(memeIdx, '生成失败');
+          return;
+        }
+        // pending, 继续轮询
+        updateMemeStatus(memeIdx, `生成中... ${i+1}s`);
+      } catch { /* 继续轮询 */ }
+    }
+    updateMemeStatus(memeIdx, '生成超时');
+  } catch (e) {
+    console.error('[梗图] 异常:', e);
+    updateMemeStatus(memeIdx, '异常');
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function updateMemeStatus(idx, text) {
+  const el = document.getElementById(`meme-status-${idx}`);
+  if (el) el.textContent = text;
+}
+
+function showMemeThumbnail(idx) {
+  const item = memeItems[idx];
+  const wrap = document.getElementById(`meme-wrap-${idx}`);
+  if (!wrap) return;
+  wrap.innerHTML = `
+    <img class="meme-thumb" id="meme-img-${idx}" src="${item.imageUrl}"
+         onclick="openSlideshow(${idx})" alt="梗图" />
+    <span class="meme-quote" id="meme-q-${idx}">${item.quote}</span>
+  `;
+  setTimeout(() => {
+    const img = document.getElementById(`meme-img-${idx}`);
+    if (img) img.classList.add('loaded');
+    const q = document.getElementById(`meme-q-${idx}`);
+    if (q) q.classList.add('show');
+  }, 100);
+  // 更新左侧梗图
+  updateLeftMeme(item);
+}
+
+// 左侧标题下方显示当前最新梗图
+function updateLeftMeme(item) {
+  if (!item || !item.imageUrl) return;
+  const el = document.getElementById('leftMeme');
+  if (!el) return;
+
+  // 旧图渐隐 + 收起
+  const oldImg = el.querySelector('img');
+  if (oldImg) {
+    oldImg.className = 'fade-out';
+    el.classList.remove('expanded');
+    setTimeout(() => {
+      el.innerHTML = '';
+      _showNewMeme(el, item);
+    }, 500);
+  } else {
+    _showNewMeme(el, item);
+  }
+}
+
+function _showNewMeme(el, item) {
+  el.innerHTML = `
+    <img id="leftMemeImg" src="${item.imageUrl}" alt="" />
+    <div class="left-meme-quote">${item.quote}</div>
+  `;
+  // 先展开容器（金句下移让位）
+  el.classList.remove('expanded');
+  setTimeout(() => el.classList.add('expanded'), 30);
+  // 再马赛克三阶段渐显
+  const img = document.getElementById('leftMemeImg');
+  setTimeout(() => img.classList.add('reveal-1'), 200);
+  setTimeout(() => { img.classList.remove('reveal-1'); img.classList.add('reveal-2'); }, 600);
+  setTimeout(() => { img.classList.remove('reveal-2'); img.classList.add('reveal-3'); }, 1000);
+}
+
+// 切换大纲时显示对应的梗图
+function updateLeftMemeForOutline() {
+  const title = outlineItems[outlineIndex] || '';
+  const el = document.getElementById('leftMeme');
+  if (!el) return;
+  const match = [...memeItems].reverse().find(m => m.title === title && m.status === 'done');
+  if (match) {
+    updateLeftMeme(match);
+  } else {
+    // 渐隐清空
+    const oldImg = el.querySelector('img');
+    if (oldImg) {
+      oldImg.className = 'fade-out';
+      setTimeout(() => { el.innerHTML = ''; }, 400);
+    }
+  }
+}
+
+// ===== 梗图墙 Gallery =====
+function openGallery() {
+  const grid = document.getElementById('galleryGrid');
+  const done = memeItems.filter(m => m.status === 'done');
+  if (done.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--gray-500);font-size:0.9rem;padding:80px 0">暂无梗图，开始演讲后自动生成</div>';
+  } else {
+    grid.innerHTML = done.map((item, i) => {
+      const realIdx = memeItems.indexOf(item);
+      return `<div class="gallery-card" onclick="openSlideshow(${realIdx})" style="transition-delay:${i*0.08}s">
+        <img src="${item.imageUrl}" alt="" />
+        <div class="gallery-card-info">
+          <div class="gallery-card-quote">${item.quote}</div>
+          <div class="gallery-card-num">${String(i+1).padStart(2,'0')} / ${item.title || 'UNTITLED'}</div>
+        </div>
+      </div>`;
+    }).join('');
+    // 逐个入场动画
+    setTimeout(() => {
+      document.querySelectorAll('.gallery-card').forEach(c => c.classList.add('reveal'));
+    }, 50);
+  }
+  document.getElementById('galleryOverlay').classList.add('open');
+}
+
+function closeGallery() {
+  document.getElementById('galleryOverlay').classList.remove('open');
+}
+
+// ===== 幻灯片播放 =====
+let ssCurrentIdx = 0;
+
+function openSlideshow(memeIdx) {
+  ssCurrentIdx = memeIdx;
+  renderSlide();
+  document.getElementById('slideshowModal').classList.add('open');
+  closeGallery();
+}
+
+function closeSlideshow() {
+  document.getElementById('slideshowModal').classList.remove('open');
+}
+
+function ssNav(dir) {
+  // 只在有图片的 item 之间导航
+  const doneIndices = memeItems.map((m, i) => m.status === 'done' ? i : -1).filter(i => i >= 0);
+  if (doneIndices.length === 0) return;
+  const curPos = doneIndices.indexOf(ssCurrentIdx);
+  let newPos = curPos + dir;
+  if (newPos < 0) newPos = doneIndices.length - 1;
+  if (newPos >= doneIndices.length) newPos = 0;
+  ssCurrentIdx = doneIndices[newPos];
+  renderSlide();
+}
+
+function renderSlide() {
+  const item = memeItems[ssCurrentIdx];
+  if (!item) return;
+  const doneIndices = memeItems.map((m, i) => m.status === 'done' ? i : -1).filter(i => i >= 0);
+  const pos = doneIndices.indexOf(ssCurrentIdx) + 1;
+
+  document.getElementById('ssImage').src = item.imageUrl;
+  document.getElementById('ssQuote').textContent = item.quote;
+  document.getElementById('ssTranscript').textContent = item.transcript;
+  document.getElementById('ssCounter').textContent = `${pos} / ${doneIndices.length}`;
+}
+
+// 键盘控制幻灯片
+document.addEventListener('keydown', (e) => {
+  const modal = document.getElementById('slideshowModal');
+  if (!modal.classList.contains('open')) return;
+  if (e.key === 'Escape') closeSlideshow();
+  if (e.key === 'ArrowLeft') ssNav(-1);
+  if (e.key === 'ArrowRight') ssNav(1);
+});
+
+// ESC 关闭画廊
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('galleryOverlay').classList.contains('open')) {
+    closeGallery();
+  }
+});
+
+// 翻页到最后一页之后 → 自动打开梗图墙
+const _origNextOutline = nextOutline;
+nextOutline = function() {
+  if (outlineIndex >= outlineItems.length - 1 && memeItems.some(m => m.status === 'done')) {
+    openGallery();
+  } else {
+    _origNextOutline();
+  }
+};
+
+// ===== 风格切换 + 服务切换 =====
+let currentTone = 'easy';    // pro | easy | meme | roast
+let currentProvider = 'cloud'; // local | cloud
+
+const TONE_ICONS = { pro: '◆', easy: '●', meme: '★', roast: '▲' };
+const TONE_ICONS_OFF = { pro: '◇', easy: '○', meme: '☆', roast: '△' };
+
+function setTone(tone) {
+  currentTone = tone;
+  document.querySelectorAll('.tone-btn').forEach(btn => {
+    const t = btn.dataset.tone;
+    if (t === tone) {
+      btn.classList.add('active');
+      btn.textContent = TONE_ICONS[t];
+    } else {
+      btn.classList.remove('active');
+      btn.textContent = TONE_ICONS_OFF[t];
+    }
+  });
+  console.log(`[风格] 切换: ${tone}`);
+}
+
+function toggleProvider() {
+  const btn = document.getElementById('providerBtn');
+  if (currentProvider === 'local') {
+    currentProvider = 'cloud';
+    btn.innerHTML = '☁ 云端';
+    btn.style.borderColor = '#7eb8da';
+    btn.style.color = '#7eb8da';
+  } else {
+    currentProvider = 'local';
+    btn.innerHTML = '⌂ 本地';
+    btn.style.borderColor = '';
+    btn.style.color = '';
+  }
+  console.log(`[服务] 切换: ${currentProvider}`);
+}
+
+// ===== 自动演示模式 =====
+// URL 加 ?demo 参数自动启动演示
+const DEMO_OUTLINE = [
+  'OpenClaw 个人AI代理',
+  'SOUL.md 人格定义',
+  '记忆系统与向量检索',
+  'AI安全与能力沙箱',
+  '多渠道集成',
+  '模型选择策略',
+];
+
+const DEMO_KNOWLEDGE = `OpenClaw 是一个开源的个人AI代理平台，核心理念是"本地优先"。
+数据完全存储在用户设备上，不泄露到云端。支持 SOUL.md 人格定义机制，
+让非技术用户通过自然语言定义AI人格。记忆系统采用 sqlite-vec 向量数据库，
+实现低成本语义检索。安全设计包括能力沙箱、授权边界、防越权操作。
+支持 Telegram、微信、Web 多渠道集成。模型选择策略灵活，
+支持 Claude、GPT、Gemini、本地模型等多种后端。
+技能系统支持 SKILL.md 定义，可以给代理安装各种能力插件。
+定时任务调度让代理可以自主执行周期性工作。`;
+
+// 每节的风格：演示风格切换效果
+// easy=通俗 → meme=玩梗 → roast=吐槽 → pro=专业 → easy → meme
+const DEMO_TONES = ['easy', 'easy', 'meme', 'roast', 'meme', 'easy'];
+
+const DEMO_TRANSCRIPTS = [
+  [
+    '大家好 今天给大家介绍一个我最近一直在做的项目',
+    '它叫OpenClaw 是一个开源的个人AI代理平台',
+    '什么是个人AI代理呢',
+    '简单来说 就是让每个人都能拥有自己的AI助手',
+    '不是那种通用的ChatGPT 而是专属于你的',
+    '它的核心理念是本地优先',
+    '什么意思呢 就是你的数据完全在你自己的设备上',
+    '不会泄露到任何云端服务器',
+    '这一点在今天这个数据泄露频发的时代非常重要',
+    '想象一下 你有一个只听你话的AI管家',
+    '它了解你的习惯 知道你的偏好 但绝不会出卖你的隐私',
+  ],
+  [
+    '接下来说说SOUL.md 这是OpenClaw最有创意的设计',
+    '你可以通过一个叫SOUL.md的文件来定义代理的人格',
+    '就像给AI写一份性格说明书',
+    '比如你可以写 你是一个温柔但专业的助理',
+    '遇到技术问题要耐心解释 不要用太多专业术语',
+    '或者你也可以写 你是一个毒舌但有用的吐槽机器',
+    '回答问题的时候顺便吐槽一下用户的愚蠢操作',
+    '最关键的是 这个配置完全不需要写代码',
+    '用自然语言写就行 就像写一封信一样',
+    '你奶奶都能配置 只要她会打字',
+    '这就是SOUL.md最厉害的地方 降低了AI定制的门槛',
+  ],
+  [
+    '说到记忆系统 这是我个人觉得最有意思的部分',
+    '代理能记住你之前说过的话 做过的事',
+    '越用越懂你 就像一个认识你很多年的老朋友',
+    '你跟它说过一次你不吃香菜 它就永远记住了',
+    '下次帮你点外卖的时候自动避开',
+    '底层用了sqlite-vec做向量检索',
+    '什么是向量检索呢 简单说就是语义搜索',
+    '它不是按关键词去匹配 而是真正理解你话的意思',
+    '比如你说过不喜欢加班 它就知道你重视工作生活平衡',
+    '成本很低 一个SQLite文件搞定所有记忆',
+    '不需要装Redis 不需要装PostgreSQL',
+    '单文件部署 拷贝到U盘就能带走你的AI记忆',
+  ],
+  [
+    'AI安全这个话题其实很多人忽视了 但我认为它至关重要',
+    '试想一下 你给了AI访问你电脑的权限',
+    '如果它一不小心把你的工作文件全删了怎么办',
+    '所以OpenClaw做了能力沙箱机制',
+    '限制代理能做什么 不能做什么',
+    '比如你不想让AI动你的银行账户',
+    '那就在沙箱里把金融操作权限关掉 简单明了',
+    '授权边界非常清晰 你说能做的才能做',
+    '没有明确授权的操作 一律拒绝执行',
+    '就像你给保姆一把钥匙 但只能开厨房的门',
+    '这种设计让用户真正放心把事情交给AI',
+    '安全感是用户愿意长期使用的前提 没有信任就没有一切',
+  ],
+  [
+    '多渠道集成也是OpenClaw的一大亮点',
+    '现在我们每天要用好多个软件 微信 钉钉 邮件 浏览器',
+    '一个代理可以同时接入所有这些平台',
+    'Telegram 微信 Web网页 甚至命令行都能用',
+    '你在微信问它的问题 回家打开电脑也能接着聊',
+    '因为记忆是共享的 跨平台同步',
+    '不管你从哪个入口进来',
+    '代理都知道你是谁 之前聊过什么 做过什么',
+    '这种体验就像你有一个真正的私人助理',
+    '不管你打电话还是发微信 他都在',
+    '而且上下文完全连贯 不需要你重复任何信息',
+  ],
+  [
+    '最后聊聊模型选择策略 这个也很关键',
+    'OpenClaw不绑定任何一个AI模型',
+    '你可以用Claude 也可以用GPT',
+    '用Gemini也行 甚至可以跑本地的开源模型',
+    '完全离线使用 飞机上都能用',
+    '更聪明的是 它可以根据任务难度自动选模型',
+    '简单的问题 比如帮你查个天气 用小模型就够了 又快又省钱',
+    '复杂的任务 比如帮你写一份商业计划书 就自动切到大模型',
+    '这种灵活性在市面上的产品里是很少见的',
+    '大多数产品都把你锁死在一个模型上',
+    'OpenClaw给你的是选择的自由',
+    '我觉得这就是真正的AI民主化 让每个人都用得起用得好',
+    '谢谢大家 欢迎去GitHub上给我们点个star',
+  ],
+];
+
+async function runDemo() {
+  console.log('[演示] 启动自动演示模式');
+
+  // 1. 填充大纲
+  outlineItems = [...DEMO_OUTLINE];
+  outlineIndex = 0;
+  renderOutline();
+
+  // 2. 填充知识库
+  document.getElementById('knowledgeArea').value = DEMO_KNOWLEDGE;
+
+  // 3. 同步热词 + 立即生成第一张梗图
+  await syncHW();
+  genFirstMeme();
+  await sleep(1000);
+
+  // 4. 逐段播放每个主题
+  for (let section = 0; section < DEMO_OUTLINE.length; section++) {
+    outlineIndex = section;
+    renderOutline();
+    updateLeftMemeForOutline();
+
+    // 切换当前节的风格
+    const tone = DEMO_TONES[section] || 'easy';
+    setTone(tone);
+    console.log(`[演示] 第 ${section+1} 节: ${DEMO_OUTLINE[section]} (风格: ${tone})`);
+
+    // 逐条模拟转写，每 4 句触发一次金句
+    const lines = DEMO_TRANSCRIPTS[section] || [];
+    const title = DEMO_OUTLINE[section];
+    let batch = [];
+    if (!titleTranscripts[title]) titleTranscripts[title] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      addTLine(lines[i]);
+      batch.push(lines[i]);
+      await sleep(lines[i].length * 200 + 500 + Math.random() * 800);
+
+      // 每 4 句或最后一句触发金句
+      if (batch.length >= 6 || i === lines.length - 1) {
+        const batchText = batch.join('');
+        const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
+        titleTranscripts[title].push(batchText);
+        recentTranscripts.push(...batch);
+        if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
+        batch = [];
+        await genAI(batchText, contextText);
+        await sleep(1500);
+      }
+    }
+
+    // 等待生成完成
+    await sleep(2000);
+
+    if (section < DEMO_OUTLINE.length - 1) {
+      await sleep(2000);
+    }
+  }
+
+  console.log('[演示] 全部播放完成');
+  await sleep(5000);
+  if (memeItems.some(m => m.status === 'done')) {
+    openGallery();
+  }
+}
+
+// URL 带 ?demo 时自动启动
+if (window.location.search.includes('demo')) {
+  setTimeout(runDemo, 2000);
+}
+
+syncHW();
+renderSchemaList();
+</script>
+</body>
+</html>

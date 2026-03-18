@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>语音识别测试</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --black: #1a1a1a;
+    --dark: #2d2d2d;
+    --gray-700: #555;
+    --gray-500: #888;
+    --gray-300: #bbb;
+    --gray-100: #e8e8e8;
+    --white: #fafafa;
+    --warm: #c8a882;
+    --warm-light: #e8d5c0;
+    --warm-bg: #f5f0eb;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--white);
+    color: var(--dark);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .container {
+    max-width: 720px;
+    width: 100%;
+    padding: 48px 24px;
+  }
+
+  /* 标题区 */
+  .header {
+    text-align: center;
+    margin-bottom: 80px;
+  }
+
+  .header .label {
+    font-size: 0.72rem;
+    letter-spacing: 0.35em;
+    color: var(--warm);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .header h1 {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--black);
+  }
+
+  .header .sub {
+    font-size: 0.9rem;
+    color: var(--gray-500);
+    margin-top: 12px;
+  }
+
+  /* 状态指示 */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+    border: 1px solid var(--gray-100);
+    border-radius: 2px;
+    margin-bottom: 48px;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .status-bar.connected { border-color: var(--warm-light); }
+  .status-bar.error { border-color: #e8a882; }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gray-300);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .status-dot.ok { background: var(--warm); }
+  .status-dot.err { background: #c87a5a; }
+
+  .status-text {
+    font-size: 0.85rem;
+    color: var(--gray-700);
+  }
+
+  /* 录音按钮 */
+  .record-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 64px;
+  }
+
+  .record-btn {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 2px solid var(--gray-100);
+    background: var(--white);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+  }
+
+  .record-btn:hover {
+    border-color: var(--warm);
+    transform: translateY(-2px);
+  }
+
+  .record-btn.recording {
+    border-color: var(--warm);
+    box-shadow: 0 0 0 8px rgba(200, 168, 130, 0.1);
+  }
+
+  .record-btn .icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--warm);
+    transition: all 0.3s;
+  }
+
+  .record-btn.recording .icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: var(--warm);
+  }
+
+  .record-hint {
+    margin-top: 20px;
+    font-size: 0.82rem;
+    color: var(--gray-500);
+    letter-spacing: 0.1em;
+  }
+
+  .record-time {
+    margin-top: 8px;
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 1.4rem;
+    color: var(--black);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .record-time.visible { opacity: 1; }
+
+  /* 音频波形 */
+  .waveform {
+    height: 48px;
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .waveform.visible { opacity: 1; }
+
+  .waveform .bar {
+    width: 3px;
+    height: 8px;
+    background: var(--warm);
+    border-radius: 2px;
+    transition: height 0.1s;
+  }
+
+  /* 结果区域 */
+  .result-section {
+    border-top: 1px solid var(--gray-100);
+    padding-top: 48px;
+  }
+
+  .result-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.35em;
+    color: var(--warm);
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .result-card {
+    padding: 32px;
+    border: 1px solid var(--gray-100);
+    min-height: 120px;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+  }
+
+  .result-card:hover {
+    border-color: var(--warm-light);
+  }
+
+  .result-card .top-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 2px;
+    width: 0;
+    background: var(--warm);
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .result-card.has-content .top-line {
+    width: 100%;
+  }
+
+  .result-text {
+    font-size: 1.1rem;
+    line-height: 1.8;
+    color: var(--dark);
+    white-space: pre-wrap;
+  }
+
+  .result-text.placeholder {
+    color: var(--gray-300);
+    font-style: italic;
+  }
+
+  .result-meta {
+    margin-top: 16px;
+    font-size: 0.78rem;
+    color: var(--gray-500);
+    display: flex;
+    gap: 24px;
+  }
+
+  /* 历史记录 */
+  .history-section {
+    margin-top: 64px;
+    border-top: 1px solid var(--gray-100);
+    padding-top: 48px;
+  }
+
+  .history-item {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--gray-100);
+    display: flex;
+    gap: 16px;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 0.5s forwards;
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .history-index {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 0.85rem;
+    color: var(--gray-300);
+    flex-shrink: 0;
+    width: 32px;
+  }
+
+  .history-content {
+    flex: 1;
+  }
+
+  .history-text {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--dark);
+  }
+
+  .history-meta {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    margin-top: 4px;
+  }
+
+  /* 加载动画 */
+  .loading {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .loading span {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--warm);
+    animation: pulse 1.2s infinite;
+  }
+
+  .loading span:nth-child(2) { animation-delay: 0.2s; }
+  .loading span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 标题 -->
+  <div class="header">
+    <div class="label">Qwen3-ASR Test</div>
+    <h1>语音识别测试</h1>
+    <div class="sub">点击按钮开始录音，松开后自动识别</div>
+  </div>
+
+  <!-- 服务状态 -->
+  <div class="status-bar" id="statusBar">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-text" id="statusText">检查服务状态...</div>
+  </div>
+
+  <!-- 录音按钮 -->
+  <div class="record-section">
+    <button class="record-btn" id="recordBtn" disabled>
+      <div class="icon"></div>
+    </button>
+    <div class="record-hint" id="recordHint">点击开始录音</div>
+    <div class="record-time" id="recordTime">00:00</div>
+    <div class="waveform" id="waveform"></div>
+  </div>
+
+  <!-- 识别结果 -->
+  <div class="result-section">
+    <div class="result-label">识别结果</div>
+    <div class="result-card" id="resultCard">
+      <div class="top-line"></div>
+      <div class="result-text placeholder" id="resultText">等待录音...</div>
+      <div class="result-meta" id="resultMeta"></div>
+    </div>
+  </div>
+
+  <!-- 历史记录 -->
+  <div class="history-section" id="historySection" style="display:none">
+    <div class="result-label">历史记录</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<script>
+const API = location.origin;
+let mediaRecorder = null;
+let audioChunks = [];
+let recording = false;
+let timerInterval = null;
+let startTime = 0;
+let audioContext = null;
+let analyser = null;
+let historyCount = 0;
+
+// DOM 元素
+const btn = document.getElementById('recordBtn');
+const hint = document.getElementById('recordHint');
+const timeEl = document.getElementById('recordTime');
+const resultText = document.getElementById('resultText');
+const resultCard = document.getElementById('resultCard');
+const resultMeta = document.getElementById('resultMeta');
+const waveform = document.getElementById('waveform');
+
+// 初始化波形条
+for (let i = 0; i < 24; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  waveform.appendChild(bar);
+}
+
+// 检查服务状态
+async function checkHealth() {
+  try {
+    const res = await fetch(`${API}/health`);
+    const data = await res.json();
+    const dot = document.getElementById('statusDot');
+    const text = document.getElementById('statusText');
+    const bar = document.getElementById('statusBar');
+
+    if (data.model_loaded) {
+      dot.className = 'status-dot ok';
+      text.textContent = 'Qwen3-ASR 模型已加载，可以开始测试';
+      bar.className = 'status-bar connected';
+      btn.disabled = false;
+    } else {
+      dot.className = 'status-dot';
+      text.textContent = '模型加载中，请稍候...';
+      setTimeout(checkHealth, 3000);
+    }
+  } catch (e) {
+    const dot = document.getElementById('statusDot');
+    const text = document.getElementById('statusText');
+    const bar = document.getElementById('statusBar');
+    dot.className = 'status-dot err';
+    text.textContent = '服务未启动 — 请先运行 asr_server.py';
+    bar.className = 'status-bar error';
+    setTimeout(checkHealth, 5000);
+  }
+}
+
+// 录音控制
+btn.addEventListener('click', async () => {
+  if (!recording) {
+    await startRecording();
+  } else {
+    stopRecording();
+  }
+});
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+
+    // 音频分析器（波形）
+    audioContext = new AudioContext();
+    const source = audioContext.createMediaStreamSource(stream);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 64;
+    source.connect(analyser);
+
+    mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) audioChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      sendAudio();
+    };
+
+    mediaRecorder.start(100);
+    recording = true;
+
+    // UI 状态
+    btn.classList.add('recording');
+    hint.textContent = '录音中，点击停止';
+    timeEl.classList.add('visible');
+    waveform.classList.add('visible');
+    startTime = Date.now();
+
+    // 计时器
+    timerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const sec = String(elapsed % 60).padStart(2, '0');
+      timeEl.textContent = `${min}:${sec}`;
+    }, 200);
+
+    // 波形动画
+    updateWaveform();
+  } catch (e) {
+    hint.textContent = '麦克风权限被拒绝';
+  }
+}
+
+function updateWaveform() {
+  if (!recording || !analyser) return;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+  const bars = waveform.querySelectorAll('.bar');
+  bars.forEach((bar, i) => {
+    const val = data[i] || 0;
+    bar.style.height = Math.max(4, val / 4) + 'px';
+  });
+  requestAnimationFrame(updateWaveform);
+}
+
+function stopRecording() {
+  recording = false;
+  mediaRecorder.stop();
+  clearInterval(timerInterval);
+
+  btn.classList.remove('recording');
+  hint.textContent = '识别中...';
+  waveform.classList.remove('visible');
+
+  // 显示加载动画
+  resultText.className = 'result-text';
+  resultText.innerHTML = '<div class="loading"><span></span><span></span><span></span></div> 正在识别...';
+  resultMeta.textContent = '';
+  resultCard.classList.remove('has-content');
+}
+
+async function sendAudio() {
+  const blob = new Blob(audioChunks, { type: 'audio/webm' });
+  const formData = new FormData();
+  formData.append('audio', blob, 'recording.webm');
+
+  try {
+    const t0 = Date.now();
+    const res = await fetch(`${API}/transcribe`, { method: 'POST', body: formData });
+    const data = await res.json();
+    const roundTrip = Date.now() - t0;
+
+    if (data.error) {
+      resultText.textContent = '识别失败: ' + data.error;
+      resultText.className = 'result-text placeholder';
+    } else {
+      resultText.textContent = data.text || '（无内容）';
+      resultText.className = 'result-text';
+      resultCard.classList.add('has-content');
+
+      const duration = Math.floor((Date.now() - startTime) / 1000);
+      resultMeta.innerHTML = `
+        <span>识别耗时 ${data.time_ms}ms</span>
+        <span>录音时长 ${duration}s</span>
+        <span>往返 ${roundTrip}ms</span>
+      `;
+
+      // 添加到历史记录
+      addHistory(data.text, data.time_ms, duration);
+    }
+  } catch (e) {
+    resultText.textContent = '请求失败: ' + e.message;
+    resultText.className = 'result-text placeholder';
+  }
+
+  hint.textContent = '点击开始录音';
+  timeEl.classList.remove('visible');
+}
+
+function addHistory(text, timeMs, duration) {
+  if (!text) return;
+  historyCount++;
+  const section = document.getElementById('historySection');
+  const list = document.getElementById('historyList');
+  section.style.display = '';
+
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.style.animationDelay = '0.1s';
+  item.innerHTML = `
+    <div class="history-index">${String(historyCount).padStart(2, '0')}</div>
+    <div class="history-content">
+      <div class="history-text">${text}</div>
+      <div class="history-meta">识别 ${timeMs}ms / 录音 ${duration}s</div>
+    </div>
+  `;
+  list.insertBefore(item, list.firstChild);
+}
+
+// 启动
+checkHealth();
+</script>
+</body>
+</html>
