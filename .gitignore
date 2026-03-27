@@ -6,3 +6,7 @@ __pycache__/
 .plan/
 debug_*
 test_output*
+.evolution/
+.env*
+*.wav
+*.webm

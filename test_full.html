@@ -132,7 +132,7 @@
     color: rgba(250,250,250,0.35); margin-bottom: 2px;
     opacity: 0; transform: translateY(8px);
     animation: fadeUp 0.3s forwards;
-    transition: font-size 0.3s, color 0.3s;
+    transition: opacity 1.2s ease 0.5s, font-size 0.3s, color 0.5s;
   }
   /* 当前正在朗读的最新一行：放大 + 高亮 */
   .left-transcript .t-line:last-child {
@@ -140,8 +140,9 @@
     color: rgba(250,250,250,0.95);
     font-weight: 400;
   }
-  .left-transcript .t-line:nth-last-child(2) { opacity: 0.5; font-size: 0.85rem; color: rgba(250,250,250,0.5); }
-  .left-transcript .t-line:nth-last-child(3) { opacity: 0.25; }
+  .left-transcript .t-line:nth-last-child(2) { opacity: 0.65; font-size: 0.85rem; color: rgba(250,250,250,0.55); }
+  .left-transcript .t-line:nth-last-child(3) { opacity: 0.4; }
+  .left-transcript .t-line:nth-last-child(4) { opacity: 0.2; }
   .left-transcript-fade-top {
     position: absolute; top: 0; left: 0; right: 0; height: 40px;
     background: linear-gradient(to bottom, var(--black), transparent);
@@ -360,6 +361,136 @@
   .ld span:nth-child(2) { animation-delay: 0.2s; }
   .ld span:nth-child(3) { animation-delay: 0.4s; }
   @keyframes p { 0%,100%{opacity:.3;transform:scale(.8)} 50%{opacity:1;transform:scale(1.2)} }
+
+  /* ===== 聊天模式：数据洞察卡片 ===== */
+  .chat-insight-card {
+    max-width: 560px; width: 100%;
+    text-align: left; position: relative;
+    padding: 0 0 40px 0;
+    opacity: 1;
+    animation: chatCardIn 0.6s cubic-bezier(0.22,1,0.36,1);
+  }
+  @keyframes chatCardIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chat-insight-card + .chat-insight-card {
+    border-top: 1px solid rgba(200,168,130,0.06);
+    padding-top: 40px;
+  }
+  /* 大字数据区 */
+  .chat-data-hero {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--warm);
+    letter-spacing: 0.02em;
+    margin-bottom: 8px;
+    opacity: 1;
+    transition: opacity 0.4s, transform 0.4s;
+  }
+  .chat-data-hero:empty { opacity: 0.3; }
+  .chat-data-hero .ld { opacity: 0.3; }
+  .chat-data-src {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: rgba(200,168,130,0.5);
+    margin-bottom: 24px;
+    padding-left: 2px;
+  }
+  /* 解释正文 */
+  .chat-insight-body {
+    font-size: 1.02rem;
+    line-height: 2;
+    color: rgba(250,250,250,0.75);
+    padding-left: 20px;
+    border-left: 2px solid rgba(200,168,130,0.15);
+  }
+  /* 正文中的段落分隔（句号后自动换行由 JS 处理） */
+  .chat-insight-body .chat-para {
+    display: block;
+    margin-bottom: 12px;
+  }
+  .chat-insight-body .chat-para:last-child {
+    margin-bottom: 0;
+  }
+  /* 洞察标签 */
+  .chat-insight-tag {
+    display: inline-block;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: rgba(200,168,130,0.6);
+    margin-bottom: 16px;
+    padding-left: 20px;
+  }
+  .chat-insight-meta {
+    font-size: 0.65rem;
+    color: rgba(250,250,250,0.2);
+    margin-top: 16px;
+    padding-left: 20px;
+    letter-spacing: 0.08em;
+  }
+
+  /* 聊天模式下左栏标题区微调 */
+  .slide.chat-mode .outline-num { font-size: 2.5rem; }
+  .slide.chat-mode .outline-title {
+    font-size: 1.2rem; letter-spacing: 0.08em;
+    color: rgba(250,250,250,0.5);
+  }
+  .slide.chat-mode .left-meme { display: none; }
+  .slide.chat-mode .outline-toc { display: none; }
+
+  /* 聊天模式下右侧 AI 区从顶部开始 */
+  .slide.chat-mode .ai-area {
+    justify-content: flex-start;
+    padding-top: 60px;
+  }
+
+  /* 聊天模式下隐藏模式圆点和翻页（旁听模式不需要） */
+  .slide.chat-mode .mode-dots { display: none; }
+
+  /* 聊天模式下左侧对话气泡区（撑满底部空间） */
+  .slide.chat-mode .left-transcript {
+    bottom: 24px; top: auto; height: 60vh;
+  }
+  .chat-bubble {
+    max-width: 85%;
+    padding: 10px 16px;
+    border-radius: 14px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    margin-bottom: 8px;
+    opacity: 0; transform: translateY(10px);
+    animation: fadeUp 0.35s forwards;
+    transition: opacity 1s ease 0.5s;
+    word-break: break-word;
+  }
+  .chat-bubble.speaker-a {
+    align-self: flex-start;
+    background: rgba(200,168,130,0.12);
+    color: rgba(250,250,250,0.85);
+    border-bottom-left-radius: 4px;
+  }
+  .chat-bubble.speaker-b {
+    align-self: flex-end;
+    background: rgba(130,184,200,0.12);
+    color: rgba(250,250,250,0.85);
+    border-bottom-right-radius: 4px;
+  }
+  .chat-bubble .bubble-name {
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    color: rgba(250,250,250,0.35);
+    margin-bottom: 3px;
+  }
+  .chat-bubble.speaker-a .bubble-name { color: rgba(200,168,130,0.5); }
+  .chat-bubble.speaker-b .bubble-name { color: rgba(130,184,200,0.5); }
+  /* 聊天气泡渐隐（只保留最近 5 条） */
+  .chat-bubble:nth-last-child(n+6) { opacity: 0 !important; height: 0; padding: 0; margin: 0; overflow: hidden; }
+  .chat-bubble:nth-last-child(5) { opacity: 0.15; }
+  .chat-bubble:nth-last-child(4) { opacity: 0.3; }
+  .chat-bubble:nth-last-child(3) { opacity: 0.55; }
 
   /* ===== 浮动工具栏 ===== */
   .toolbar {
@@ -730,6 +861,7 @@
     border: 1px solid rgba(200,168,130,0.15);
     background: rgba(26,26,26,0.6);
     cursor: default;
+    transform: translate(-50%, -50%);
     transition: opacity 0.8s cubic-bezier(0.22,1,0.36,1),
                 filter 0.6s cubic-bezier(0.22,1,0.36,1),
                 color 0.5s cubic-bezier(0.22,1,0.36,1),
@@ -739,7 +871,6 @@
                 transform 0.5s cubic-bezier(0.22,1,0.36,1);
     white-space: nowrap;
     z-index: 2;
-    /* 马赛克渐显：初始透明 */
     opacity: 0;
   }
   .topo-node.mosaic-in {
@@ -758,7 +889,7 @@
     color: var(--warm);
     border-color: var(--warm);
     background: rgba(200,168,130,0.1);
-    transform: translate(-50%,-50%) scale(1.15);
+    transform: translate(-50%, -50%) scale(1.15);
     animation: topoBreath 2s ease-in-out infinite;
     z-index: 10;
     box-shadow: 0 0 16px rgba(200,168,130,0.25);
@@ -970,10 +1101,15 @@
     <div class="tbm-mode" id="tbmMode">
       <button class="tbm-mode-btn active" data-smode="speech" onclick="setSystemMode('speech');updateTbmMode()">演讲</button>
       <button class="tbm-mode-btn" data-smode="teacher" onclick="setSystemMode('teacher');updateTbmMode()">教师</button>
+      <button class="tbm-mode-btn" data-smode="chat" onclick="setSystemMode('chat');updateTbmMode()">聊天</button>
     </div>
     <div class="tbm-mode" id="tbmProvider">
       <button class="tbm-mode-btn active" data-prov="cloud" onclick="setProvider('cloud')">云端</button>
       <button class="tbm-mode-btn" data-prov="local" onclick="setProvider('local')">本地</button>
+    </div>
+    <div class="tbm-mode" id="tbmMemeMode">
+      <button class="tbm-mode-btn active" data-meme="batch" onclick="setMemeMode('batch')">批量出图</button>
+      <button class="tbm-mode-btn" data-meme="realtime" onclick="setMemeMode('realtime')">实时出图</button>
     </div>
     <div class="tbm-actions">
       <button class="tb-b" id="expandBtn" onclick="toggleRightExpand();toggleToolbarMenu()">放大右栏</button>
@@ -1001,8 +1137,26 @@
       <div class="mode-switch" id="modeSwitch">
         <button class="mode-switch-btn active" data-smode="speech" onclick="setSystemMode('speech')">演讲模式</button>
         <button class="mode-switch-btn" data-smode="teacher" onclick="setSystemMode('teacher')">教师模式</button>
+        <button class="mode-switch-btn" data-smode="chat" onclick="setSystemMode('chat')">聊天模式</button>
       </div>
       <div class="dh">演讲模式：金句/举例/解释/汇总 &nbsp;|&nbsp; 教师模式：范例/金句/讲稿/测验 + 知识拓扑图</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">话题一键展开</div>
+      <div class="dr" style="gap:8px;margin-bottom:8px">
+        <input class="di" id="topicInput" placeholder="输入一个话题，AI 自动展开全部内容" style="flex:1;margin:0" />
+      </div>
+      <div class="dr" style="gap:8px">
+        <button class="db" id="topicOutlineBtn" onclick="expandTopic('outline')" style="flex:1">提纲模式</button>
+        <button class="db" id="topicDemoBtn" onclick="expandTopic('demo')" style="flex:1;background:var(--warm);color:#fff;border-color:var(--warm)">Demo 模式</button>
+      </div>
+      <div class="dh" id="topicHint">提纲模式：只填提纲，真人录音补充内容 &nbsp;|&nbsp; Demo 模式：AI 自动生成全部内容并播放</div>
+      <div id="topicProgress" style="display:none;margin-top:8px;">
+        <div style="font-size:0.78rem;color:var(--warm);display:flex;align-items:center;gap:6px">
+          <div class="ld" style="display:inline-flex;gap:3px"><span></span><span></span><span></span></div>
+          <span id="topicProgressText">正在展开话题...</span>
+        </div>
+      </div>
     </div>
     <div class="drw-s">
       <div class="drw-l">演讲提纲</div>
@@ -1298,25 +1452,128 @@ async function _generateAndSpeak(title, idx) {
   }
 }
 
+// ===== 梗图模式切换（批量预生成 / 实时生成）=====
+let memeMode = localStorage.getItem('memeMode') || 'batch'; // batch | realtime
+
+function setMemeMode(mode) {
+  memeMode = mode;
+  localStorage.setItem('memeMode', mode);
+  document.querySelectorAll('#tbmMemeMode .tbm-mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.meme === mode);
+  });
+  console.log(`[梗图] 模式切换: ${mode}`);
+
+  if (mode === 'batch' && comfyuiAvailable && outlineItems.length > 0) {
+    // 切到批量模式，立即开始预生成还没生成的
+    pregenAllMemes();
+  } else if (mode === 'realtime' && comfyuiAvailable && outlineItems.length > 0) {
+    // 切到实时模式，保证第一张图存在
+    pregenFirstMeme();
+  }
+}
+
+function _buildMemePrompt(title) {
+  const mainTitle = title.indexOf(' — ') > 0 ? title.substring(0, title.indexOf(' — ')) : title;
+  return `abstract concept of "${mainTitle}", white chalk sketch on pure black background, hand-drawn minimalist line art, no text no words no letters no characters no numbers no symbols, single simple object or metaphor, bold white strokes only`;
+}
+
 // 切换大纲时提前生成梗图（快速模式）
 async function pregenMemeForTitle() {
   const title = outlineItems[outlineIndex];
   if (!title || !comfyuiAvailable) return;
   if (memeItems.some(m => m.title === title && m.status !== 'error')) return;
-  const mainTitle = title.indexOf(' — ') > 0 ? title.substring(0, title.indexOf(' — ')) : title;
-  const quickPrompt = `white line art on pure black background, minimalist illustration about "${mainTitle}", simple metaphor scene, white strokes only, no text no letters`;
-  triggerMemeQuick(quickPrompt, title);
+  // 批量模式下由 pregenAllMemes 统一处理；实时模式下翻页时预生成当前页
+  triggerMemeQuick(_buildMemePrompt(title), title);
 }
 
-// 第一张梗图：跳过金句提取，直接用标题快速生成
-function genFirstMeme() {
+// 只预生成第一张（实时模式启动时调用）
+function pregenFirstMeme() {
   if (!comfyuiAvailable || outlineItems.length === 0) return;
-  if (memeItems.length > 0) return;
   const title = outlineItems[0];
-  // 直接构造英文 prompt，跳过 LLM 调用
-  const mainTitle = title.indexOf(' — ') > 0 ? title.substring(0, title.indexOf(' — ')) : title;
-  const quickPrompt = `white line art on pure black background, minimalist illustration about "${mainTitle}", simple metaphor scene, white strokes only, no text no letters`;
-  triggerMemeQuick(quickPrompt, title);
+  if (memeItems.some(m => m.title === title && m.status !== 'error')) return;
+  triggerMemeQuick(_buildMemePrompt(title), title);
+}
+
+// 兼容旧调用
+function genFirstMeme() {
+  if (memeMode === 'batch') pregenAllMemes();
+  else pregenFirstMeme();
+}
+
+// 启动时批量预生成所有大纲的抽象手绘图（ComfyUI 内部队列逐个处理）
+let _pregenRunning = false;
+async function pregenAllMemes() {
+  if (memeMode !== 'batch') return; // 实时模式不批量
+  if (_pregenRunning || !comfyuiAvailable || outlineItems.length === 0) return;
+  _pregenRunning = true;
+
+  // 收集所有还没生成过的标题
+  const pending = [];
+  for (const title of outlineItems) {
+    if (memeItems.some(m => m.title === title && m.status !== 'error')) continue;
+    pending.push(title);
+  }
+  if (pending.length === 0) { _pregenRunning = false; return; }
+
+  console.log(`[预生成] 批量提交 ${pending.length} 张图到 ComfyUI 队列`);
+
+  // 并行提交所有任务到 ComfyUI 队列，然后并行轮询
+  const tasks = pending.map(title => _pregenOne(_buildMemePrompt(title), title));
+
+  await Promise.allSettled(tasks);
+  _pregenRunning = false;
+  console.log(`[预生成] 全部完成`);
+}
+
+// 单个预生成任务（提交 + 轮询）
+async function _pregenOne(prompt, title) {
+  // 去重检查
+  if (memeItems.some(m => m.title === title && m.status !== 'error')) return;
+
+  const memeIdx = memeItems.length;
+  const item = { quote: '', prompt, imageUrl: '', transcript: '', title, cardIdx: -1, status: 'generating' };
+  memeItems.push(item);
+  console.log(`[预生成] #${memeIdx} 提交: ${title}`);
+
+  try {
+    const imgRes = await fetch(`${LLM_URL}/gen_image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+    });
+    const imgData = await imgRes.json();
+    if (imgData.error) { item.status = 'error'; return; }
+
+    const promptId = imgData.prompt_id;
+    item.status = 'polling';
+
+    // 轮询等待完成（ComfyUI 队列内排队，前面的完成后才轮到）
+    for (let i = 0; i < 180; i++) {
+      await sleep(1500);
+      try {
+        const statusRes = await fetch(`${LLM_URL}/gen_image_status/${promptId}`);
+        const statusData = await statusRes.json();
+        if (statusData.status === 'done') {
+          item.imageUrl = `${LLM_URL}${statusData.image_url}`;
+          item.status = 'done';
+          // 如果当前页面正好是这个标题，立即显示
+          if (outlineItems[outlineIndex] === title) {
+            showMemeThumbnail(memeIdx);
+          }
+          console.log(`[预生成] #${memeIdx} 完成: ${title}`);
+          return;
+        } else if (statusData.status === 'error') {
+          item.status = 'error';
+          return;
+        }
+      } catch { /* 继续轮询 */ }
+    }
+    item.status = 'error';
+    console.warn(`[预生成] #${memeIdx} 超时: ${title}`);
+  } catch (e) {
+    console.error(`[预生成] #${memeIdx} 异常:`, e);
+    item.status = 'error';
+  }
 }
 
 // 快速梗图生成（跳过金句提取，直接提交 ComfyUI）
@@ -1370,8 +1627,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 renderOutline();
-// 页面加载后检查是否有大纲，有则生成第一张梗图
-setTimeout(() => genFirstMeme(), 3000);
+// 页面加载后根据梗图模式自动预生成
+setTimeout(() => {
+  if (memeMode === 'batch') pregenAllMemes();
+  else pregenFirstMeme();
+}, 2000);
 
 // ===== 抽屉 =====
 function openDrawer() {
@@ -1476,9 +1736,15 @@ async function chk() {
   try {
     const r = await fetch(`${LLM_URL}/health`); const d = await r.json();
     document.getElementById('llmDot').className = 'tb-d ok';
+    const wasOffline = !comfyuiAvailable;
     comfyuiAvailable = d.comfyui === true;
     document.getElementById('comfyDot').className = comfyuiAvailable ? 'tb-d ok' : 'tb-d err';
     document.getElementById('ttsDot').className = d.tts === true ? 'tb-d ok' : 'tb-d err';
+    // ComfyUI 刚上线时自动触发预生成
+    if (comfyuiAvailable && wasOffline && outlineItems.length > 0) {
+      if (memeMode === 'batch' && !_pregenRunning) pregenAllMemes();
+      else if (memeMode === 'realtime') pregenFirstMeme();
+    }
   } catch { document.getElementById('llmDot').className = 'tb-d err'; document.getElementById('comfyDot').className = 'tb-d err'; document.getElementById('ttsDot').className = 'tb-d err'; }
   // 备选状态
   const curTitle = outlineItems[outlineIndex];
@@ -1487,6 +1753,13 @@ async function chk() {
   else document.getElementById('stbDot').className = 'tb-d err';
 }
 chk(); setInterval(chk, 3000);
+
+// 恢复梗图模式按钮状态
+if (memeMode !== 'batch') {
+  document.querySelectorAll('#tbmMemeMode .tbm-mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.meme === memeMode);
+  });
+}
 
 // ========================================================
 // ===== AudioWorklet + 增强 VAD 录音系统 =====
@@ -1729,10 +2002,13 @@ function accumulateTranscript(text) {
   lastTranscriptTime = Date.now();
 
   recentTranscripts.push(text);
-  if (recentTranscripts.length > 8) recentTranscripts.shift();
+  // 聊天模式保留更多上下文（滚动窗口）
+  const maxRecent = currentSystemMode === 'chat' ? 16 : 8;
+  if (recentTranscripts.length > maxRecent) recentTranscripts.shift();
 
-  // 每 6 句触发一次金句生成
-  if (transcriptAccum.length >= 6) {
+  // 聊天模式每 4 句触发，其他模式每 6 句
+  const flushThreshold = currentSystemMode === 'chat' ? 4 : 6;
+  if (transcriptAccum.length >= flushThreshold) {
     flushAccum();
   } else {
     // 空闲超时兜底
@@ -1763,9 +2039,21 @@ function addTLine(text) {
   line.className = 't-line';
   line.textContent = text;
   box.appendChild(line);
-  // 只保留最近 4 条，旧的自动移除（渐隐效果靠 CSS nth-last-child）
+  // 只保留最近 5 条，旧的自动移除（渐隐效果靠 CSS nth-last-child）
   const lines = box.querySelectorAll('.t-line');
-  if (lines.length > 4) lines[0].remove();
+  if (lines.length > 5) lines[0].remove();
+}
+
+// 聊天模式专用：对话气泡展示（不走 addTLine）
+function addChatBubble(speaker, text) {
+  const box = document.getElementById('tLines');
+  const bubble = document.createElement('div');
+  bubble.className = `chat-bubble speaker-${speaker.toLowerCase()}`;
+  bubble.innerHTML = `<div class="bubble-name">${speaker === 'A' ? '甲' : '乙'}</div>${text}`;
+  box.appendChild(bubble);
+  // 保留更多条（CSS 控制渐隐）
+  const bubbles = box.querySelectorAll('.chat-bubble');
+  if (bubbles.length > 10) bubbles[0].remove();
 }
 
 // ===== 备选内容预生成系统 =====
@@ -1960,7 +2248,7 @@ function loadSchema(name) {
   if (s.titleTranscripts) Object.assign(titleTranscripts, s.titleTranscripts);
   if (s.titleContents) Object.assign(titleContents, s.titleContents);
   if (s.systemMode) setSystemMode(s.systemMode);
-  if (s.level) { currentLevel = s.level; }
+  if (s.level && window.setLevel) { window.setLevel(s.level); }
   outlineIndex = outlineItems.length > 0 ? 0 : -1;
   savePJ(); renderOutline(); renderDrw(); renderSchemaList();
   console.log(`[方案] 已加载: ${name}`);
@@ -2225,7 +2513,17 @@ async function triggerMemeGeneration(transcript, content, title, cardIdx) {
     console.log('[梗图] ComfyUI 不可用，跳过');
     return;
   }
+  // 批量模式下不走实时生成（已经预生成了）
+  if (memeMode === 'batch') {
+    console.log('[梗图] 批量模式，跳过实时生成');
+    return;
+  }
   if (!transcript || transcript.length < 4) return;
+  // 如果该标题已有预生成或进行中的图片，跳过重复生成
+  if (memeItems.some(m => m.title === title && m.status !== 'error')) {
+    console.log(`[梗图] ${title} 已有图片，跳过`);
+    return;
+  }
 
   const memeIdx = memeItems.length;
   const item = { quote: '', prompt: '', imageUrl: '', transcript, title, cardIdx, status: 'extracting' };
@@ -2992,14 +3290,9 @@ async function runTeacherDemo() {
     const found = modes.find(m => m.tone === tone);
     if (found) setMode(found.mode);
 
-    // 调整级别
+    // 调整级别（使用全局 setLevel，同时更新 UI + 刻度 + currentLevel）
     const level = TEACHER_DEMO_LEVELS[section] || 4;
-    currentLevel = level;
-    const pct = ((level - 1) / 6) * 100;
-    const thumb = document.getElementById('levelThumb');
-    const fill = document.getElementById('levelFill');
-    if (thumb) thumb.style.bottom = pct + '%';
-    if (fill) fill.style.height = pct + '%';
+    if (window.setLevel) window.setLevel(level);
 
     console.log(`[演示] 第 ${section+1} 课: ${TEACHER_DEMO_OUTLINE[section]} (${tone}, 级别${level})`);
 
@@ -3062,12 +3355,7 @@ async function runScienceDemo() {
     const found = modes.find(m => m.tone === tone);
     if (found) setMode(found.mode);
 
-    currentLevel = SCIENCE_DEMO_LEVELS[section] || 2;
-    const pct = ((currentLevel - 1) / 6) * 100;
-    const thumb = document.getElementById('levelThumb');
-    const fill = document.getElementById('levelFill');
-    if (thumb) thumb.style.bottom = pct + '%';
-    if (fill) fill.style.height = pct + '%';
+    if (window.setLevel) window.setLevel(SCIENCE_DEMO_LEVELS[section] || 2);
 
     console.log(`[演示] 第 ${section+1} 课: ${SCIENCE_DEMO_OUTLINE[section]} (${tone}, 级别${currentLevel})`);
 
@@ -3103,6 +3391,85 @@ async function runScienceDemo() {
   console.log('[演示] 小学科学范例完成');
 }
 
+// ===== 聊天模式演示数据 =====
+const CHAT_DEMO_DIALOGUE = [
+  // 话题：AI 会不会取代程序员（口语化、有情绪、像真人聊天）
+  { speaker: 'A', text: '卧槽你试过 Claude Code 没？我昨天用它一下午干完一周的活。' },
+  { speaker: 'B', text: '用了用了，真离谱。但你不觉得慌吗？这效率，老板迟早觉得人多余。' },
+  { speaker: 'A', text: '我查了下，GitHub 说用 Copilot 的人效率涨了 55%，但写的代码更多了，因为都去搞更难的东西了。' },
+  // → 触发数据洞察
+  { speaker: 'B', text: '老板可不管这些啊，他就看到一个人顶三个。' },
+  { speaker: 'A', text: '话说回来，Excel 刚出的时候也说会计要完蛋，结果金融行业反而更大了。' },
+  { speaker: 'B', text: '那不一样吧？产品经理以后自己就能写代码了，还要啥程序员？' },
+  // → 触发思维拓展
+  { speaker: 'A', text: '写代码跟做工程是两码事好吧。线上出 bug 了谁修？架构谁设计？' },
+  { speaker: 'B', text: '你别说，现在 Agent 都能自己跑测试自己修 bug 了，真的挺吓人的。' },
+  { speaker: 'A', text: '所以说嘛，不是 AI 取代程序员，是会用 AI 的人取代不会用的。' },
+  // → 触发对立视角
+  { speaker: 'B', text: '行吧，那你现在在学啥？' },
+  { speaker: 'A', text: '天天研究怎么写 prompt，怎么让 AI 帮我干更多的活，这玩意儿才是未来硬通货。' },
+  { speaker: 'B', text: '我也是，最近在搞全栈，前后端全让 AI 写，我就负责拼和调。挺爽的。' },
+];
+
+// 聊天 demo 的 tone 切换时机（每触发一次 AI 洞察切换一次）
+const CHAT_DEMO_TONE_SEQUENCE = ['chat_data', 'chat_expand', 'chat_counter', 'chat_action'];
+
+async function runChatDemo() {
+  console.log('[演示] 启动聊天模式演示');
+
+  // 确保在聊天模式
+  if (currentSystemMode !== 'chat') setSystemMode('chat');
+  await sleep(600);
+
+  // 更新左侧标题
+  document.getElementById('outlineNum').textContent = '';
+  document.getElementById('outlineTitle').textContent = 'AI 会取代程序员吗？';
+
+  // 清空 AI 区域
+  const area = document.getElementById('aiArea');
+  area.innerHTML = '';
+  _chatInsightCount = 0;
+
+  let toneIdx = 0;
+  let batch = [];
+  const conversationHistory = []; // 累积对话上下文
+
+  // 清空转写区，准备显示聊天气泡
+  document.getElementById('tLines').innerHTML = '';
+
+  for (let i = 0; i < CHAT_DEMO_DIALOGUE.length; i++) {
+    const msg = CHAT_DEMO_DIALOGUE[i];
+    const displayText = `${msg.speaker === 'A' ? '甲' : '乙'}：${msg.text}`;
+
+    // 用对话气泡展示（不走 addTLine）
+    addChatBubble(msg.speaker, msg.text);
+    conversationHistory.push(displayText);
+
+    // 模拟说话停顿
+    await sleep(msg.text.length * 100 + 500 + Math.random() * 600);
+
+    batch.push(displayText);
+
+    // 每 3 条对话或最后一条触发 AI 洞察
+    if (batch.length >= 3 || i === CHAT_DEMO_DIALOGUE.length - 1) {
+      // 切换 tone
+      const tone = CHAT_DEMO_TONE_SEQUENCE[toneIdx % CHAT_DEMO_TONE_SEQUENCE.length];
+      const found = CHAT_MODES.find(m => m.tone === tone);
+      if (found) setMode(found.mode);
+      toneIdx++;
+
+      const batchText = batch.join('\n');
+      const contextText = conversationHistory.slice(0, -batch.length).join('\n');
+      batch = [];
+
+      await genChatInsight(batchText, contextText);
+      await sleep(2000);
+    }
+  }
+
+  console.log('[演示] 聊天模式演示完成');
+}
+
 // ===== 统一演示入口 =====
 let demoRunning = false;
 let _pendingDemoType = null;  // 'speech' | 'teacher' | 'science'
@@ -3125,6 +3492,8 @@ function startDemo() {
     run = runScienceDemo;
   } else if (currentSystemMode === 'teacher') {
     run = runTeacherDemo;
+  } else if (currentSystemMode === 'chat') {
+    run = runChatDemo;
   } else {
     run = runDemo;
   }
@@ -3163,13 +3532,273 @@ function _showDemoChooser() {
   `;
 }
 
-// URL 带 ?demo 或 ?teacher-demo 或 ?science-demo 时自动启动
-if (window.location.search.includes('science-demo')) {
+// URL 带 ?demo 或 ?teacher-demo 或 ?science-demo 或 ?chat-demo 时自动启动
+if (window.location.search.includes('chat-demo')) {
+  setTimeout(() => { setSystemMode('chat'); setTimeout(startDemo, 500); }, 2000);
+} else if (window.location.search.includes('science-demo')) {
   setTimeout(() => { setSystemMode('teacher'); _pendingDemoType = 'science'; setTimeout(startDemo, 500); }, 2000);
 } else if (window.location.search.includes('teacher-demo')) {
   setTimeout(() => { setSystemMode('teacher'); _pendingDemoType = 'teacher'; setTimeout(startDemo, 500); }, 2000);
 } else if (window.location.search.includes('demo')) {
   setTimeout(startDemo, 2000);
+}
+
+// ===== 话题一键展开 =====
+let _topicExpanding = false;
+
+async function expandTopic(fillMode) {
+  const input = document.getElementById('topicInput');
+  const topic = input.value.trim();
+  if (!topic) { input.focus(); return; }
+  if (_topicExpanding) return;
+
+  _topicExpanding = true;
+  const progress = document.getElementById('topicProgress');
+  const progressText = document.getElementById('topicProgressText');
+  const outlineBtn = document.getElementById('topicOutlineBtn');
+  const demoBtn = document.getElementById('topicDemoBtn');
+  outlineBtn.disabled = demoBtn.disabled = true;
+  progress.style.display = '';
+  progressText.textContent = '正在用 AI 展开话题...';
+
+  const mode = currentSystemMode;
+
+  try {
+    const res = await fetch(`${LLM_URL}/expand_topic`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic, mode }),
+    });
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let fullText = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      fullText += dec.decode(value);
+    }
+
+    // 解析 SSE 数据
+    let result = null;
+    for (const line of fullText.split('\n')) {
+      if (!line.startsWith('data: ')) continue;
+      try {
+        const d = JSON.parse(line.slice(6));
+        if (d.error) throw new Error(d.error);
+        if (d.result) result = d.result;
+      } catch (e) {
+        if (e.message && !e.message.includes('JSON')) throw e;
+      }
+    }
+
+    if (!result) throw new Error('未收到有效结果');
+
+    progressText.textContent = '内容生成完成，正在填充...';
+    await sleep(300);
+
+    if (mode === 'speech') {
+      await _fillSpeechContent(result, fillMode);
+    } else if (mode === 'teacher') {
+      await _fillTeacherContent(result, fillMode);
+    } else if (mode === 'chat') {
+      await _fillChatContent(result, fillMode);
+    }
+
+    progressText.textContent = fillMode === 'demo' ? '演示播放中...' : '提纲已填充，开始录音即可';
+    setTimeout(() => { progress.style.display = 'none'; }, 3000);
+
+  } catch (e) {
+    console.error('[话题展开] 失败:', e);
+    progressText.textContent = `失败: ${e.message}`;
+    setTimeout(() => { progress.style.display = 'none'; }, 5000);
+  } finally {
+    _topicExpanding = false;
+    outlineBtn.disabled = demoBtn.disabled = false;
+  }
+}
+
+async function _fillSpeechContent(data, fillMode) {
+  // data: { outline: [...], knowledge: "...", transcripts: [[...], ...] }
+  if (currentSystemMode !== 'speech') setSystemMode('speech');
+  await sleep(300);
+
+  // 填充提纲
+  outlineItems = data.outline || [];
+  outlineIndex = 0;
+  renderOutline();
+
+  // 填充知识库
+  if (data.knowledge) {
+    document.getElementById('knowledgeArea').value = data.knowledge;
+  }
+
+  // 同步热词
+  await syncHW();
+
+  if (fillMode === 'demo' && data.transcripts) {
+    // Demo 模式：自动播放
+    closeDrawer();
+    await sleep(500);
+    demoRunning = true;
+
+    const tones = ['easy', 'meme', 'pro', 'roast', 'easy', 'meme'];
+    const toneToMode = { easy: 'quote', meme: 'example', pro: 'explain', roast: 'summary' };
+    genFirstMeme();
+    await sleep(1000);
+
+    for (let s = 0; s < outlineItems.length; s++) {
+      goOutline(s);
+      const tone = tones[s % tones.length];
+      setMode(toneToMode[tone] || 'quote');
+
+      const lines = data.transcripts[s] || [];
+      const title = outlineItems[s];
+      let batch = [];
+      if (!titleTranscripts[title]) titleTranscripts[title] = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        batch.push(lines[i]);
+        addTLine(lines[i]);
+        await sleep(lines[i].length * 150 + 400 + Math.random() * 600);
+
+        if (batch.length >= 5 || i === lines.length - 1) {
+          const batchText = batch.join('');
+          const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
+          titleTranscripts[title].push(batchText);
+          recentTranscripts.push(...batch);
+          if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
+          batch = [];
+          await genAI(batchText, contextText);
+          await sleep(1500);
+        }
+      }
+      await sleep(2000);
+    }
+    demoRunning = false;
+  } else {
+    // 提纲模式：只填充，关闭抽屉
+    closeDrawer();
+  }
+}
+
+async function _fillTeacherContent(data, fillMode) {
+  if (currentSystemMode !== 'teacher') setSystemMode('teacher');
+  await sleep(300);
+
+  outlineItems = data.outline || [];
+  outlineIndex = 0;
+  renderOutline();
+
+  if (data.knowledge) {
+    document.getElementById('knowledgeArea').value = data.knowledge;
+  }
+
+  await generateTopology();
+  await sleep(500);
+
+  if (fillMode === 'demo' && data.transcripts) {
+    closeDrawer();
+    await sleep(500);
+    demoRunning = true;
+
+    const levels = data.levels || [];
+    const tones = data.tones || ['teach_example', 'teach_quote', 'teach_script'];
+    genFirstMeme();
+    await sleep(1000);
+
+    for (let s = 0; s < outlineItems.length; s++) {
+      goOutline(s);
+
+      const tone = tones[s % tones.length];
+      const found = TEACHER_MODES.find(m => m.tone === tone);
+      if (found) setMode(found.mode);
+      if (window.setLevel && levels[s]) window.setLevel(levels[s]);
+
+      const lines = data.transcripts[s] || [];
+      const title = outlineItems[s];
+      let batch = [];
+      if (!titleTranscripts[title]) titleTranscripts[title] = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        batch.push(lines[i]);
+        addTLine(lines[i]);
+        await sleep(lines[i].length * 140 + 400 + Math.random() * 600);
+
+        if (batch.length >= 5 || i === lines.length - 1) {
+          const batchText = batch.join('');
+          const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
+          titleTranscripts[title].push(batchText);
+          recentTranscripts.push(...batch);
+          if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
+          batch = [];
+          await genAI(batchText, contextText);
+          await sleep(1500);
+        }
+      }
+      await sleep(2000);
+    }
+    demoRunning = false;
+  } else {
+    closeDrawer();
+  }
+}
+
+async function _fillChatContent(data, fillMode) {
+  if (currentSystemMode !== 'chat') setSystemMode('chat');
+  await sleep(300);
+
+  // 更新左侧标题
+  document.getElementById('outlineNum').textContent = '';
+  document.getElementById('outlineTitle').textContent = data.title || '话题讨论';
+
+  if (fillMode === 'demo' && data.dialogue) {
+    closeDrawer();
+    await sleep(500);
+    demoRunning = true;
+
+    const area = document.getElementById('aiArea');
+    area.innerHTML = '';
+    _chatInsightCount = 0;
+
+    const toneSeq = data.tones || CHAT_DEMO_TONE_SEQUENCE;
+    let toneIdx = 0;
+    let batch = [];
+    const history = [];
+
+    // 清空转写区
+    document.getElementById('tLines').innerHTML = '';
+
+    for (let i = 0; i < data.dialogue.length; i++) {
+      const msg = data.dialogue[i];
+      const displayText = `${msg.speaker === 'A' ? '甲' : '乙'}：${msg.text}`;
+
+      addChatBubble(msg.speaker, msg.text);
+      history.push(displayText);
+      await sleep(msg.text.length * 100 + 500 + Math.random() * 600);
+
+      batch.push(displayText);
+
+      if (batch.length >= 3 || i === data.dialogue.length - 1) {
+        const tone = toneSeq[toneIdx % toneSeq.length];
+        const found = CHAT_MODES.find(m => m.tone === tone);
+        if (found) setMode(found.mode);
+        toneIdx++;
+
+        const batchText = batch.join('\n');
+        const contextText = history.slice(0, -batch.length).join('\n');
+        batch = [];
+
+        await genChatInsight(batchText, contextText);
+        await sleep(2000);
+      }
+    }
+    demoRunning = false;
+  } else {
+    // 提纲模式：聊天模式只填标题，等用户真人录音
+    closeDrawer();
+  }
 }
 
 // ===== AI 模式切换（初始定义，后面由系统模式逻辑覆盖）=====
@@ -3180,7 +3809,7 @@ const MODE_TONE_MAP = { quote: 'easy', example: 'meme', explain: 'pro', summary:
 function setMode(mode) {
   currentMode = mode;
   // 动态查找当前模式列表
-  const modes = (typeof currentSystemMode !== 'undefined' && currentSystemMode === 'teacher') ? TEACHER_MODES : SPEECH_MODES;
+  const modes = currentSystemMode === 'teacher' ? TEACHER_MODES : (currentSystemMode === 'chat' ? CHAT_MODES : SPEECH_MODES);
   const found = modes ? modes.find(m => m.mode === mode) : null;
   currentTone = found ? found.tone : (MODE_TONE_MAP[mode] || 'easy');
   document.querySelectorAll('.mode-dot').forEach(dot => {
@@ -3240,6 +3869,13 @@ const SPEECH_MODES = [
   { mode: 'explain', label: '解释', color: '#a8c882', tone: 'pro' },
   { mode: 'summary', label: '汇总', color: '#c882a8', tone: 'roast' },
 ];
+// 聊天模式的四色点配置
+const CHAT_MODES = [
+  { mode: 'chat_data',    label: '数据', color: '#c8a882', tone: 'chat_data' },
+  { mode: 'chat_expand',  label: '拓展', color: '#82b8c8', tone: 'chat_expand' },
+  { mode: 'chat_counter', label: '反面', color: '#a8c882', tone: 'chat_counter' },
+  { mode: 'chat_action',  label: '行动', color: '#c882a8', tone: 'chat_action' },
+];
 
 function setSystemMode(mode) {
   currentSystemMode = mode;
@@ -3255,7 +3891,7 @@ function setSystemMode(mode) {
 
   // 切换四色点
   const dotsContainer = document.querySelector('.mode-dots');
-  const modes = mode === 'teacher' ? TEACHER_MODES : SPEECH_MODES;
+  const modes = mode === 'teacher' ? TEACHER_MODES : (mode === 'chat' ? CHAT_MODES : SPEECH_MODES);
   dotsContainer.innerHTML = modes.map((m, i) =>
     `<button class="mode-dot ${i === 0 ? 'active' : ''}" data-mode="${m.mode}" data-label="${m.label}" style="--dot-color:${m.color}" onclick="setMode('${m.mode}')"></button>`
   ).join('');
@@ -3270,17 +3906,36 @@ function setSystemMode(mode) {
   // 显示/隐藏拓扑图
   document.getElementById('topoArea').classList.toggle('visible', mode === 'teacher');
 
+  // 聊天模式切换 body class
+  document.querySelector('.slide').classList.toggle('chat-mode', mode === 'chat');
+
   // 更新标题
+  const modeLabels = { speech: '演讲设置', teacher: '教学设置', chat: '聊天设置' };
   const titleEl = document.querySelector('.drw-h .drw-l');
-  if (titleEl) titleEl.textContent = mode === 'teacher' ? '教学设置' : '演讲设置';
+  if (titleEl) titleEl.textContent = modeLabels[mode] || '设置';
 
   // 更新菜单中的设置按钮文字
   const settingsBtn = document.querySelector('.tbm-actions button:last-child');
-  if (settingsBtn) settingsBtn.textContent = mode === 'teacher' ? '教学设置' : '演讲设置';
+  if (settingsBtn) settingsBtn.textContent = modeLabels[mode] || '设置';
 
   // 更新空提示
+  const emptyLabels = { speech: '等待演讲开始', teacher: '等待教学开始', chat: '开始聊天，AI 将实时提供洞察' };
   const empty = document.getElementById('aiEmpty');
-  if (empty) empty.textContent = mode === 'teacher' ? '等待教学开始' : '等待演讲开始';
+  if (empty) empty.textContent = emptyLabels[mode] || '等待开始';
+
+  // 聊天模式：更新左栏标题
+  if (mode === 'chat') {
+    document.getElementById('outlineNum').textContent = '';
+    document.getElementById('outlineTitle').textContent = '聊天洞察';
+    // 清空 AI 区域
+    const area = document.getElementById('aiArea');
+    area.innerHTML = '<div class="ai-empty" id="aiEmpty">' + (emptyLabels[mode]) + '</div>';
+  } else if (outlineItems.length > 0) {
+    // 恢复大纲标题
+    const idx = Math.max(0, outlineIndex);
+    document.getElementById('outlineNum').textContent = String(idx + 1).padStart(2, '0');
+    document.getElementById('outlineTitle').textContent = outlineItems[idx] || '准备开始';
+  }
 
   // 教师模式自动生成拓扑图
   if (mode === 'teacher' && outlineItems.length > 0) {
@@ -3292,6 +3947,11 @@ function setSystemMode(mode) {
 
 // 更新 genAI 调用，传递 level 和 system_mode
 genAI = async function(transcript, contextText) {
+  // 聊天模式走独立路径
+  if (currentSystemMode === 'chat') {
+    return genChatInsight(transcript, contextText);
+  }
+
   generateCount++;
   const idx = generateCount;
   const empty = document.getElementById('aiEmpty');
@@ -3452,14 +4112,15 @@ genAI = async function(transcript, contextText) {
   // 在 track 上添加 7 个刻度点
   for (let i = 1; i <= 7; i++) {
     const tick = document.createElement('div');
-    tick.className = 'level-tick' + (i === 4 ? ' active' : '');
+    tick.className = 'level-tick' + (i <= 4 ? ' active' : '');
     tick.dataset.level = i;
     const pct = ((i - 1) / 6) * 100;
     tick.style.bottom = pct + '%';
     track.appendChild(tick);
   }
 
-  function setLevel(level) {
+  // 暴露为全局函数，供演示和外部调用
+  window.setLevel = function(level) {
     level = Math.max(1, Math.min(7, Math.round(level)));
     currentLevel = level;
     const pct = ((level - 1) / 6) * 100;
@@ -3470,7 +4131,7 @@ genAI = async function(transcript, contextText) {
       t.classList.toggle('active', parseInt(t.dataset.level) <= level);
     });
     console.log(`[级别] 调整: ${level}`);
-  }
+  };
 
   let dragging = false;
 
@@ -3484,13 +4145,199 @@ genAI = async function(transcript, contextText) {
   thumb.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); });
   thumb.addEventListener('touchstart', (e) => { dragging = true; e.preventDefault(); }, { passive: false });
 
-  document.addEventListener('mousemove', (e) => { if (dragging) setLevel(getLevel(e)); });
-  document.addEventListener('touchmove', (e) => { if (dragging) setLevel(getLevel(e)); }, { passive: false });
+  document.addEventListener('mousemove', (e) => { if (dragging) window.setLevel(getLevel(e)); });
+  document.addEventListener('touchmove', (e) => { if (dragging) window.setLevel(getLevel(e)); }, { passive: false });
   document.addEventListener('mouseup', () => { dragging = false; });
   document.addEventListener('touchend', () => { dragging = false; });
 
-  track.addEventListener('click', (e) => { setLevel(getLevel(e)); });
+  track.addEventListener('click', (e) => { window.setLevel(getLevel(e)); });
 })();
+
+// ===== 聊天模式：洞察生成 =====
+let _chatInsightCount = 0;
+const _chatTagMap = {
+  chat_data: '数据洞察', chat_expand: '思维拓展',
+  chat_counter: '对立视角', chat_action: '行动建议',
+};
+
+async function genChatInsight(transcript, contextText) {
+  _chatInsightCount++;
+  const cIdx = _chatInsightCount;
+  const area = document.getElementById('aiArea');
+  const empty = document.getElementById('aiEmpty');
+  if (empty) empty.remove();
+
+  // 聊天模式不淡出旧卡片，保留历史（堆叠展示）
+  // 只保留最近 6 条，移除更早的
+  const oldCards = area.querySelectorAll('.chat-insight-card');
+  if (oldCards.length >= 6) {
+    oldCards[0].style.transition = 'opacity 0.4s, transform 0.4s';
+    oldCards[0].style.opacity = '0';
+    oldCards[0].style.transform = 'translateY(-20px)';
+    setTimeout(() => oldCards[0].remove(), 400);
+  }
+
+  // 创建洞察卡片占位
+  const card = document.createElement('div');
+  card.className = 'chat-insight-card';
+  card.id = `ci${cIdx}`;
+  card.innerHTML = `
+    <div class="chat-insight-tag">${_chatTagMap[currentTone] || '洞察'}</div>
+    <div class="chat-data-hero" id="ch${cIdx}"><div class="ld"><span></span><span></span><span></span></div></div>
+    <div class="chat-data-src" id="cs${cIdx}"></div>
+    <div class="chat-insight-body" id="cb${cIdx}"></div>
+    <div class="chat-insight-meta" id="cm${cIdx}"></div>
+  `;
+  area.appendChild(card);
+  area.scrollTop = area.scrollHeight;
+
+  const heroEl = document.getElementById(`ch${cIdx}`);
+  const srcEl = document.getElementById(`cs${cIdx}`);
+  const bodyEl = document.getElementById(`cb${cIdx}`);
+  const metaEl = document.getElementById(`cm${cIdx}`);
+  const t0 = Date.now();
+
+  const fullTranscript = contextText
+    ? `${contextText}\n${transcript}`
+    : transcript;
+
+  let generatedText = '';
+  _mcCount = 0;
+
+  try {
+    const res = await fetch(`${LLM_URL}/gen_chat_insight`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        transcript: fullTranscript,
+        context: contextText || '',
+        tone: currentTone,
+        provider: currentProvider,
+      }),
+    });
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let gotContent = false;
+    let phase = 'data'; // data → src → body
+    let dataText = '', srcText = '', bodyText = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const line of dec.decode(value).split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.text) {
+            if (!gotContent) {
+              gotContent = true;
+              heroEl.innerHTML = ''; // 清除加载动画
+            }
+            generatedText += d.text;
+
+            // 实时解析流式文本，分离 DATA: / SRC: / 正文
+            _parseChatStream(generatedText, heroEl, srcEl, bodyEl);
+            area.scrollTop = area.scrollHeight;
+          }
+          if (d.done) {
+            const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+            metaEl.textContent = `${elapsed}s`;
+          }
+        } catch {}
+      }
+    }
+  } catch (e) {
+    console.error('[聊天洞察] 生成失败:', e);
+    heroEl.textContent = '生成失败';
+  }
+
+  // TTS 朗读洞察
+  if (ttsEnabled && generatedText) {
+    const bodyOnly = generatedText.split('\n')
+      .filter(l => !l.startsWith('DATA:') && !l.startsWith('SRC:'))
+      .join('').trim();
+    if (bodyOnly) speakText(bodyOnly);
+  }
+
+  // ComfyUI 梗图：用 DATA 行内容生成抽象手绘
+  if (comfyuiAvailable && generatedText) {
+    const dataMatch = generatedText.match(/^DATA:(.+)$/m);
+    if (dataMatch) {
+      const dataText = dataMatch[1].trim();
+      const memeTitle = `聊天洞察 #${cIdx}`;
+      // 只在没有重复标题时触发
+      if (!memeItems.some(m => m.title === memeTitle)) {
+        const prompt = `abstract concept of "${dataText}", white chalk sketch on pure black background, hand-drawn minimalist line art, no text no words no letters no characters no numbers no symbols, single simple object or metaphor, bold white strokes only`;
+        triggerMemeQuick(prompt, memeTitle);
+      }
+    }
+  }
+}
+
+// 解析聊天洞察流式文本，实时填充 hero/src/body
+function _parseChatStream(fullText, heroEl, srcEl, bodyEl) {
+  const lines = fullText.split('\n');
+  let dataLine = '', srcLine = '', bodyLines = [];
+  let hasHeader = false;
+
+  for (const line of lines) {
+    if (line.startsWith('DATA:')) {
+      dataLine = line.slice(5).trim();
+      hasHeader = true;
+    } else if (line.startsWith('SRC:')) {
+      srcLine = line.slice(4).trim();
+      hasHeader = true;
+    } else if (hasHeader && line.trim() === '' && bodyLines.length === 0) {
+      // 跳过 DATA/SRC 后的第一个空行
+    } else if (hasHeader) {
+      bodyLines.push(line);
+    } else {
+      // 没有 DATA/SRC 头 → 全部当正文处理
+      bodyLines.push(line);
+    }
+  }
+
+  // 如果没有 DATA 行但有正文，取第一行非空内容作为 hero
+  if (!dataLine && bodyLines.length > 0) {
+    const firstNonEmpty = bodyLines.findIndex(l => l.trim().length > 0);
+    if (firstNonEmpty >= 0) {
+      dataLine = bodyLines[firstNonEmpty].trim();
+      bodyLines = bodyLines.slice(firstNonEmpty + 1);
+    }
+  }
+
+  // 更新 DOM
+  if (dataLine) heroEl.textContent = dataLine;
+  if (srcLine) srcEl.textContent = srcLine;
+  if (bodyLines.length > 0) {
+    const newBody = bodyLines.join('');
+    if (newBody.length > (bodyEl._lastLen || 0)) {
+      const diff = newBody.slice(bodyEl._lastLen || 0);
+      // 按句分段：每遇到句末标点，检查是否需要换段
+      for (const ch of diff) {
+        // 确保有当前段落容器
+        let curPara = bodyEl.querySelector('.chat-para:last-child');
+        if (!curPara) {
+          curPara = document.createElement('span');
+          curPara.className = 'chat-para';
+          bodyEl.appendChild(curPara);
+        }
+        mcA(curPara, ch);
+        // 句末标点后开新段（每 2 句一段）
+        if ('。？！'.includes(ch)) {
+          bodyEl._sentCount = (bodyEl._sentCount || 0) + 1;
+          if (bodyEl._sentCount % 2 === 0) {
+            const np = document.createElement('span');
+            np.className = 'chat-para';
+            bodyEl.appendChild(np);
+          }
+        }
+      }
+      bodyEl._lastLen = newBody.length;
+    }
+  }
+}
 
 // ===== 知识拓扑图 =====
 let topoData = null; // {nodes:[], edges:[]}
@@ -3525,11 +4372,135 @@ async function generateTopology() {
     topoData = data;
     topoVisitedNodes = new Set();
     topoHighlightedNodes = new Set();
+    _topoPositions = null; // 清除布局缓存，重新计算
+    _topoRendered = false;
     renderTopology();
   } catch (e) {
     console.error('[拓扑] 生成失败:', e);
     canvas.innerHTML = '<div class="topo-empty">拓扑图生成失败，请重试</div>';
   }
+}
+
+// 缓存布局位置，避免重复计算
+let _topoPositions = null;
+let _topoRendered = false; // DOM 是否已渲染（用于判断高亮更新 vs 首次）
+
+// 力导向布局算法（一次性计算，结果缓存）
+function _topoForceLayout(nodes, edges, W, H) {
+  const pad = 60;
+  const positions = {};
+
+  // 按 group 分组，确定初始位置（group 按列分布，组内纵向分布）
+  const groups = {};
+  nodes.forEach(n => {
+    const g = n.group || 0;
+    if (!groups[g]) groups[g] = [];
+    groups[g].push(n);
+  });
+  const groupKeys = Object.keys(groups).sort((a, b) => a - b);
+  const usableW = W - pad * 2;
+  const usableH = H - pad * 2;
+
+  // 初始化：group 列布局 + 组内均匀分布
+  if (groupKeys.length <= 1) {
+    const cx = W / 2, cy = H / 2;
+    const r = Math.min(usableW, usableH) * 0.35;
+    nodes.forEach((n, i) => {
+      const angle = (2 * Math.PI * i / nodes.length) - Math.PI / 2;
+      positions[n.id] = { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r * 0.7 };
+    });
+  } else {
+    const colW = usableW / groupKeys.length;
+    groupKeys.forEach((gk, gi) => {
+      const gNodes = groups[gk];
+      const cx = pad + colW * gi + colW / 2;
+      const rowH = usableH / (gNodes.length + 1);
+      gNodes.forEach((n, ni) => {
+        positions[n.id] = { x: cx, y: pad + rowH * (ni + 1) };
+      });
+    });
+  }
+
+  // 构建邻接表用于力计算
+  const adj = {};
+  nodes.forEach(n => adj[n.id] = new Set());
+  edges.forEach(e => {
+    if (adj[e.from] && adj[e.to]) {
+      adj[e.from].add(e.to);
+      adj[e.to].add(e.from);
+    }
+  });
+
+  // 力导向迭代（60次，足够收敛且不卡）
+  const iterations = 60;
+  const repulse = 5000;  // 斥力常数
+  const attract = 0.008; // 引力常数
+  const idealLen = Math.min(usableW, usableH) * 0.25; // 理想边长
+
+  for (let iter = 0; iter < iterations; iter++) {
+    const cooling = 1 - iter / iterations; // 退火冷却
+    const maxMove = 20 * cooling + 1;
+    const forces = {};
+    nodes.forEach(n => forces[n.id] = { fx: 0, fy: 0 });
+
+    // 斥力（所有节点对）
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = positions[nodes[i].id], b = positions[nodes[j].id];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+        const f = repulse / (dist * dist);
+        const fx = (dx / dist) * f, fy = (dy / dist) * f;
+        forces[nodes[i].id].fx -= fx;
+        forces[nodes[i].id].fy -= fy;
+        forces[nodes[j].id].fx += fx;
+        forces[nodes[j].id].fy += fy;
+      }
+    }
+
+    // 引力（沿边）
+    edges.forEach(e => {
+      const a = positions[e.from], b = positions[e.to];
+      if (!a || !b) return;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const f = (dist - idealLen) * attract;
+      const fx = (dx / Math.max(dist, 1)) * f;
+      const fy = (dy / Math.max(dist, 1)) * f;
+      if (forces[e.from]) { forces[e.from].fx += fx; forces[e.from].fy += fy; }
+      if (forces[e.to]) { forces[e.to].fx -= fx; forces[e.to].fy -= fy; }
+    });
+
+    // 重力：向中心微弱吸引
+    const cx = W / 2, cy = H / 2;
+    nodes.forEach(n => {
+      const p = positions[n.id];
+      forces[n.id].fx += (cx - p.x) * 0.002;
+      forces[n.id].fy += (cy - p.y) * 0.002;
+    });
+
+    // 同 group 横向聚合力（保持列结构）
+    if (groupKeys.length > 1) {
+      const colW = usableW / groupKeys.length;
+      groupKeys.forEach((gk, gi) => {
+        const targetX = pad + colW * gi + colW / 2;
+        groups[gk].forEach(n => {
+          forces[n.id].fx += (targetX - positions[n.id].x) * 0.02;
+        });
+      });
+    }
+
+    // 应用力（限制最大移动量）
+    nodes.forEach(n => {
+      const f = forces[n.id];
+      const mag = Math.sqrt(f.fx * f.fx + f.fy * f.fy);
+      if (mag > maxMove) { f.fx = (f.fx / mag) * maxMove; f.fy = (f.fy / mag) * maxMove; }
+      positions[n.id].x = Math.max(pad, Math.min(W - pad, positions[n.id].x + f.fx));
+      positions[n.id].y = Math.max(pad, Math.min(H - pad, positions[n.id].y + f.fy));
+    });
+  }
+
+  return positions;
 }
 
 function renderTopology() {
@@ -3541,48 +4512,11 @@ function renderTopology() {
   const nodes = topoData.nodes;
   const edges = topoData.edges || [];
 
-  // 改进布局：按 group 分行分列，充分利用空间
-  const groups = {};
-  nodes.forEach(n => {
-    const g = n.group || 0;
-    if (!groups[g]) groups[g] = [];
-    groups[g].push(n);
-  });
-  const groupKeys = Object.keys(groups).sort((a,b) => a-b);
-  const positions = {};
-  const pad = 80; // 边距
-  const usableW = W - pad * 2;
-  const usableH = H - pad * 2;
-
-  if (groupKeys.length <= 1) {
-    // 只有一个 group：圆形布局
-    const cx = W / 2, cy = H / 2;
-    const radius = Math.min(usableW, usableH) * 0.38;
-    nodes.forEach((n, ni) => {
-      const angle = (2 * Math.PI * ni / nodes.length) - Math.PI / 2;
-      positions[n.id] = {
-        x: cx + Math.cos(angle) * radius,
-        y: cy + Math.sin(angle) * radius * 0.7,
-      };
-    });
-  } else {
-    // 多 group：按列分布，组内纵向排列
-    const colW = usableW / groupKeys.length;
-    groupKeys.forEach((gk, gi) => {
-      const gNodes = groups[gk];
-      const cx = pad + colW * gi + colW / 2;
-      const rowH = usableH / (gNodes.length + 1);
-      gNodes.forEach((n, ni) => {
-        // 加小偏移避免太整齐
-        const jitterX = (Math.sin(ni * 2.7 + gi * 1.3) * colW * 0.15);
-        const jitterY = (Math.cos(ni * 3.1 + gi * 0.7) * rowH * 0.1);
-        positions[n.id] = {
-          x: Math.max(pad, Math.min(W - pad, cx + jitterX)),
-          y: Math.max(pad, Math.min(H - pad, pad + rowH * (ni + 1) + jitterY)),
-        };
-      });
-    });
+  // 首次或数据变更时计算布局（缓存）
+  if (!_topoPositions) {
+    _topoPositions = _topoForceLayout(nodes, edges, W, H);
   }
+  const positions = _topoPositions;
 
   // 渲染 SVG 连线（贝塞尔曲线）
   let svgContent = '';
@@ -3591,16 +4525,14 @@ function renderTopology() {
     const to = positions[e.to];
     if (!from || !to) return;
     const isHighlight = topoHighlightedNodes.has(e.from) && topoHighlightedNodes.has(e.to);
-    // 贝塞尔曲线：根据索引交替弯曲方向，避免重叠
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    const bend = (ei % 2 === 0 ? 1 : -1) * Math.min(30, dist * 0.15);
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const dist = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+    const bend = (ei % 2 === 0 ? 1 : -1) * Math.min(25, dist * 0.12);
     const mx = (from.x + to.x) / 2 + (-dy / dist) * bend;
     const my = (from.y + to.y) / 2 + (dx / dist) * bend;
-    svgContent += `<path class="topo-edge${isHighlight ? ' highlight' : ''}" d="M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}" />`;
+    svgContent += `<path class="topo-edge${isHighlight ? ' highlight' : ''}" data-edge="${ei}" d="M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}" />`;
     if (e.label) {
-      svgContent += `<text class="topo-edge-label" x="${mx}" y="${my - 6}">${e.label}</text>`;
+      svgContent += `<text class="topo-edge-label" data-edge="${ei}" x="${mx}" y="${my - 6}">${e.label}</text>`;
     }
   });
 
@@ -3613,57 +4545,68 @@ function renderTopology() {
     const isHL = topoHighlightedNodes.has(n.id);
     const isVisited = topoVisitedNodes.has(n.id);
     html += `<div class="topo-node${isHL ? ' highlight' : ''}${isVisited ? ' visited' : ''}"
-             style="left:${pos.x}px;top:${pos.y}px;transform:translate(-50%,-50%)${isHL ? ' scale(1.15)' : ''}"
+             style="left:${pos.x}px;top:${pos.y}px"
              data-node-id="${n.id}">${n.label}</div>`;
   });
 
-  // 判断是否为高亮更新（非首次完整渲染）
-  const isHighlightUpdate = canvas.querySelector('.topo-node.mosaic-in') !== null;
-
   canvas.innerHTML = html;
-
-  // 切换 has-highlight class
   canvas.classList.toggle('has-highlight', topoHighlightedNodes.size > 0);
+  _topoRendered = true;
 
-  if (isHighlightUpdate) {
-    // 高亮更新：节点直接显示，不重跑马赛克
-    canvas.querySelectorAll('.topo-node').forEach(el => el.classList.add('mosaic-in'));
-    canvas.querySelectorAll('.topo-edge, .topo-edge-label').forEach(el => el.classList.add('mosaic-in'));
-  } else {
-    // 首次渲染：马赛克渐显（随机延迟逐个显现）
-    requestAnimationFrame(() => {
-      // 连线渐显
-      canvas.querySelectorAll('.topo-edge, .topo-edge-label').forEach(el => {
-        const delay = 80 + Math.random() * 500;
-        setTimeout(() => el.classList.add('mosaic-in'), delay);
-      });
-      // 节点马赛克渐显（打乱顺序）
-      const shuffled = [...canvas.querySelectorAll('.topo-node')].sort(() => Math.random() - 0.5);
-      shuffled.forEach((el, i) => {
-        const delay = 150 + i * 140 + Math.random() * 200;
-        setTimeout(() => el.classList.add('mosaic-in'), delay);
-      });
+  // 首次渲染：马赛克渐显
+  requestAnimationFrame(() => {
+    canvas.querySelectorAll('.topo-edge, .topo-edge-label').forEach(el => {
+      const delay = 80 + Math.random() * 400;
+      setTimeout(() => el.classList.add('mosaic-in'), delay);
     });
-  }
+    const shuffled = [...canvas.querySelectorAll('.topo-node')].sort(() => Math.random() - 0.5);
+    shuffled.forEach((el, i) => {
+      const delay = 120 + i * 120 + Math.random() * 150;
+      setTimeout(() => el.classList.add('mosaic-in'), delay);
+    });
+  });
 }
 
 function highlightTopoByContent(text) {
   if (!topoData || !topoData.nodes) return;
-  // 先清除所有高亮
+  const canvas = document.getElementById('topoCanvas');
+  if (!canvas) return;
+
+  // 更新高亮集合
   topoHighlightedNodes.clear();
-  // 匹配节点 label
   topoData.nodes.forEach(n => {
     if (text.includes(n.label)) {
       topoHighlightedNodes.add(n.id);
       topoVisitedNodes.add(n.id);
     }
   });
-  renderTopology();
+
+  // 如果 DOM 未渲染过，走完整渲染
+  if (!_topoRendered) { renderTopology(); return; }
+
+  // 只更新 CSS class，不重建 DOM
+  canvas.classList.toggle('has-highlight', topoHighlightedNodes.size > 0);
+
+  canvas.querySelectorAll('.topo-node').forEach(el => {
+    const nid = el.dataset.nodeId;
+    el.classList.toggle('highlight', topoHighlightedNodes.has(nid));
+    el.classList.toggle('visited', topoVisitedNodes.has(nid));
+  });
+
+  // 更新边高亮
+  const edges = topoData.edges || [];
+  canvas.querySelectorAll('.topo-edge').forEach(el => {
+    const ei = parseInt(el.dataset.edge);
+    if (isNaN(ei) || !edges[ei]) return;
+    const e = edges[ei];
+    el.classList.toggle('highlight', topoHighlightedNodes.has(e.from) && topoHighlightedNodes.has(e.to));
+  });
 }
 
 // 大纲变化时重新生成拓扑图
 let _topoRefreshTimer = null;
 const _origRenderOutline = renderOutline;
+let _pregenDebounceTimer = null;
 renderOutline = function() {
   _origRenderOutline();
   if (currentSystemMode === 'teacher' && outlineItems.length > 0) {
@@ -3671,6 +4614,14 @@ renderOutline = function() {
     _topoRefreshTimer = setTimeout(() => {
       if (currentSystemMode === 'teacher') generateTopology();
     }, 1500);
+  }
+  // 大纲变化时自动触发预生成（防抖 2 秒）
+  if (comfyuiAvailable && outlineItems.length > 0) {
+    clearTimeout(_pregenDebounceTimer);
+    _pregenDebounceTimer = setTimeout(() => {
+      if (memeMode === 'batch') pregenAllMemes();
+      else pregenFirstMeme();
+    }, 2000);
   }
 };
 

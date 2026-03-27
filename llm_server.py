@@ -367,7 +367,7 @@ def gen_image():
 
     # 构建 Flux2-Klein ComfyUI 工作流（基于 img.json）
     seed = random.randint(1, 2**48)
-    full_prompt = f"white chalk line drawing on pure black background, only white lines on black, hand-drawn sketch style, white pencil strokes on blackboard, {prompt}, monochrome white on black only, no color, no gray, no gradient, bold expressive linework, minimal simple composition, high contrast black and white only"
+    full_prompt = f"white chalk line drawing on pure black background, only white lines on black, hand-drawn sketch style, white pencil strokes on blackboard, {prompt}, monochrome white on black only, no color, no gray, no gradient, bold expressive linework, minimal simple composition, high contrast black and white only, absolutely no text no words no letters no characters no numbers no symbols no writing no typography"
 
     workflow = {
         "9": {
@@ -523,6 +523,80 @@ def serve_comfyui_image():
         return jsonify({"error": str(e)}), 500
 
 
+@app.route("/gen_chat_insight", methods=["POST"])
+def gen_chat_insight():
+    """聊天模式：分析对话，生成带数据的洞察卡片（流式）"""
+    data = request.json or {}
+    transcript = data.get("transcript", "")
+    context = data.get("context", "")
+    tone = data.get("tone", "chat_data")
+    provider = data.get("provider", "cloud")
+
+    if not transcript:
+        return jsonify({"error": "缺少对话内容"}), 400
+
+    # 聊天模式提示词
+    chat_sys = {
+        "chat_data": """你是一个见多识广的聊天伙伴，正在旁听两个人的对话。你的任务是在他们聊天时，适时插入有价值的信息补充。
+
+输出规则（严格遵守）：
+1. 第一行必须是一个具体数据或事实，格式为：DATA:数据内容
+   - 优先用数字/百分比/金额/时间等可量化数据
+   - 如果没有精确数据，用一个震撼性的事实陈述
+2. 第二行是来源标注，格式为：SRC:来源说明
+3. 空一行后，用3-5句话以朋友的口吻解释这个数据为什么重要，与他们讨论的话题有什么关系
+4. 最后可以抛出一个引发思考的问题
+
+示例输出：
+DATA:全球每天产生2.5万亿字节数据
+SRC:IBM 数据科学研究院
+你们刚才聊到信息爆炸，这个数字可能比想象的还夸张。换个角度想，这意味着过去两年产生的数据量超过了人类历史上所有数据的总和。真正的问题不是数据太多，而是我们能从中提取多少有用的洞察。你们觉得，信息过载的解药到底是更好的过滤器，还是更强的处理能力？
+
+禁止使用emoji、markdown格式、特殊符号。输出纯中文。""",
+
+        "chat_expand": """你是一个善于发散思维的智囊，正在旁听两个人的对话。你的任务是帮他们发现"不知道自己不知道的"。
+
+输出规则（严格遵守）：
+1. 第一行必须是一个出人意料的关联事实，格式为：DATA:事实内容
+2. 第二行是来源标注，格式为：SRC:来源说明
+3. 空一行后，用3-5句话解释这个看似无关的事实如何与他们的话题产生联系
+4. 揭示一个他们可能忽略的维度或盲区
+
+禁止使用emoji、markdown格式、特殊符号。输出纯中文。""",
+
+        "chat_counter": """你是一个温和但犀利的思辨者，正在旁听两个人的对话。你的任务是提供对立视角和反面论据。
+
+输出规则（严格遵守）：
+1. 第一行必须是一个反直觉的数据或事实，格式为：DATA:数据内容
+2. 第二行是来源标注，格式为：SRC:来源说明
+3. 空一行后，用3-5句话以理性友好的口吻，解释为什么事情可能不像表面看起来那样
+4. 不是为了反驳，而是为了让讨论更全面
+
+禁止使用emoji、markdown格式、特殊符号。输出纯中文。""",
+
+        "chat_action": """你是一个注重实操的顾问，正在旁听两个人的对话。你的任务是把抽象讨论转化为可执行的行动。
+
+输出规则（严格遵守）：
+1. 第一行必须是一个关键行动指标或基准数据，格式为：DATA:数据内容
+2. 第二行是来源标注，格式为：SRC:来源说明
+3. 空一行后，用3-5句话给出具体可操作的建议
+4. 每个建议要足够具体，能直接执行
+
+禁止使用emoji、markdown格式、特殊符号。输出纯中文。"""
+    }
+
+    system_prompt = chat_sys.get(tone, chat_sys["chat_data"])
+    context_part = f"\n[之前的对话]\n{context}" if context else ""
+    user_prompt = f"""[当前对话内容]
+{transcript}{context_part}
+
+请根据以上对话内容，提供一条有数据支持的洞察。"""
+
+    if provider == "cloud":
+        return _generate_cloud(system_prompt, user_prompt, max_chars=600)
+    return _generate_local(system_prompt, user_prompt, max_chars=600)
+
+
 @app.route("/gen_topology", methods=["POST"])
 def gen_topology():
     """根据大纲和知识库生成知识拓扑图（JSON 节点+边）"""
@@ -565,6 +639,119 @@ JSON格式：
         return jsonify({"error": "解析失败", "raw": text}), 500
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@app.route("/expand_topic", methods=["POST"])
+def expand_topic():
+    """话题一键展开：输入话题 → 生成三种模式的完整内容"""
+    data = request.json or {}
+    topic = data.get("topic", "").strip()
+    mode = data.get("mode", "speech")  # speech | teacher | chat
+    if not topic:
+        return jsonify({"error": "缺少 topic 参数"}), 400
+
+    # 根据模式构建不同的 prompt
+    if mode == "speech":
+        system_prompt = "你是演讲内容策划大师。根据话题生成演讲提纲和详细演讲稿。只输出 JSON，不要其他文字。"
+        user_prompt = f"""话题：{topic}
+
+请生成 4-6 个演讲段落。输出严格 JSON 格式：
+{{
+  "outline": ["段落1标题", "段落2标题", ...],
+  "knowledge": "关于这个话题的核心知识点和数据（200字以内，作为AI生成参考资料）",
+  "transcripts": [
+    ["第1段的第1句话", "第1段的第2句话", "第1段的第3句话", ...],
+    ["第2段的第1句话", ...],
+    ...
+  ]
+}}
+
+要求：
+- outline: 每个标题简洁有力，8-15字
+- knowledge: 包含关键数据、事实、背景，供AI辅助生成时参考
+- transcripts: 每段 6-10 句，每句 15-40 字，口语化、生动、像 TED 演讲
+- 整体叙事要有起承转合，从引入到高潮到总结"""
+
+    elif mode == "teacher":
+        system_prompt = "你是教育内容设计专家。根据话题生成教学大纲和详细教学讲解。只输出 JSON，不要其他文字。"
+        user_prompt = f"""话题：{topic}
+
+请生成 3-5 个教学段落。输出严格 JSON 格式：
+{{
+  "outline": ["知识点1标题", "知识点2标题", ...],
+  "knowledge": "这个话题的核心知识体系和教学要点（300字以内）",
+  "transcripts": [
+    ["第1个知识点的第1句讲解", "第1个知识点的第2句讲解", ...],
+    ["第2个知识点的第1句讲解", ...],
+    ...
+  ],
+  "levels": [3, 4, 5],
+  "tones": ["teach_example", "teach_quote", "teach_script"]
+}}
+
+要求：
+- outline: 知识点标题，可用"主题 — 副标题"格式
+- knowledge: 完整知识体系，包含概念定义、原理、应用
+- transcripts: 每段 6-10 句，每句 15-40 字，像优秀老师在课堂上讲课
+- levels: 每段的难度级别（1=小学低年级，4=初中，7=大学）
+- tones: 每段的教学风格（teach_example/teach_quote/teach_script/teach_quiz）"""
+
+    else:  # chat
+        system_prompt = "你是对话内容创作者。根据话题生成两人深度讨论的对话脚本。只输出 JSON，不要其他文字。"
+        user_prompt = f"""话题：{topic}
+
+请生成甲乙两人关于此话题的讨论对话。输出严格 JSON 格式：
+{{
+  "title": "讨论标题（简短有力）",
+  "dialogue": [
+    {{"speaker": "A", "text": "甲说的第1句话"}},
+    {{"speaker": "B", "text": "乙说的第2句话"}},
+    ...
+  ],
+  "tones": ["chat_data", "chat_expand", "chat_counter", "chat_action"]
+}}
+
+要求：
+- 对话 12-16 条，交替进行
+- 每条 20-50 字，口语化、有观点碰撞
+- 内容要有层次：先抛出现象 → 引用数据 → 展开分析 → 提出反面 → 给出建议
+- 甲偏理性（喜欢数据），乙偏感性（喜欢举例和反驳）
+- tones: 每 3 条对话触发一次洞察时使用的风格序列"""
+
+    print(f"[话题展开] 模式={mode}, 话题={topic}")
+
+    def gen():
+        try:
+            # 用 claude CLI 流式生成
+            cmd = [CLAUDE_CMD, "-p", "--model", CLAUDE_MODEL, "--output-format", "text"]
+            if system_prompt:
+                cmd.extend(["--system-prompt", system_prompt])
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            stdout, stderr = proc.communicate(input=user_prompt.encode("utf-8"), timeout=180)
+            if proc.returncode != 0:
+                err = stderr.decode("utf-8", errors="replace")
+                yield f'data: {json.dumps({"error": err})}\n\n'
+                return
+
+            raw = stdout.decode("utf-8").strip()
+            # 提取 JSON
+            match = re.search(r'\{.*\}', raw, re.DOTALL)
+            if match:
+                result = json.loads(match.group())
+                yield f'data: {json.dumps({"result": result})}\n\n'
+            else:
+                yield f'data: {json.dumps({"error": "无法解析返回内容", "raw": raw[:500]})}\n\n'
+        except json.JSONDecodeError as e:
+            yield f'data: {json.dumps({"error": f"JSON 解析失败: {str(e)}", "raw": raw[:500] if raw else ""})}\n\n'
+        except Exception as e:
+            yield f'data: {json.dumps({"error": str(e)})}\n\n'
+
+    return Response(stream_with_context(gen()), mimetype="text/event-stream")
 
 
 @app.route("/health")
