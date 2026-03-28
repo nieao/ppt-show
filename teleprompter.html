@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>教师提词器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --black: #1a1a1a;
+    --dark: #2d2d2d;
+    --gray-700: #555;
+    --gray-500: #888;
+    --gray-300: #bbb;
+    --gray-100: #e8e8e8;
+    --white: #fafafa;
+    --warm: #c8a882;
+    --warm-light: #e8d5c0;
+    --warm-bg: #f5f0eb;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { font-size: 18px; }
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--black);
+    color: rgba(250,250,250,0.85);
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* ===== 顶部状态条 ===== */
+  .tp-header {
+    position: sticky;
+    top: 0;
+    background: rgba(26,26,26,0.95);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(200,168,130,0.1);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 100;
+  }
+  .tp-logo {
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    color: var(--warm);
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+  .tp-status {
+    font-size: 0.6rem;
+    color: rgba(250,250,250,0.3);
+    letter-spacing: 0.1em;
+  }
+  .tp-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--gray-500);
+    display: inline-block;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .tp-dot.ok { background: #82c882; }
+  .tp-dot.warn { background: var(--warm); }
+
+  .tp-mode-tag {
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    color: var(--warm);
+    padding: 2px 10px;
+    border: 1px solid rgba(200,168,130,0.3);
+    flex-shrink: 0;
+  }
+  .tp-timer {
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.75rem;
+    color: var(--warm);
+    margin-left: auto;
+    flex-shrink: 0;
+    opacity: 0.6;
+  }
+  .tp-font-btns {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .tp-font-btn {
+    width: 28px; height: 28px;
+    border: 1px solid rgba(200,168,130,0.2);
+    background: transparent;
+    color: var(--warm);
+    cursor: pointer;
+    font-size: 0.7rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s;
+  }
+  .tp-font-btn:hover { border-color: var(--warm); background: rgba(200,168,130,0.08); }
+
+  /* ===== 主内容区 ===== */
+  .tp-main {
+    padding: 20px 16px 100px;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  /* 当前段落 */
+  .tp-current {
+    margin-bottom: 32px;
+  }
+  .tp-section-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.35em;
+    color: var(--warm);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .tp-section-num {
+    font-family: "Noto Serif SC", serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--warm);
+    opacity: 0.25;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .tp-section-title {
+    font-family: "Noto Serif SC", serif;
+    font-size: 1.5rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: rgba(250,250,250,0.95);
+    letter-spacing: 0.04em;
+    margin-bottom: 16px;
+  }
+
+  /* 知识库/要点 */
+  .tp-knowledge {
+    padding: 16px 20px;
+    border-left: 2px solid rgba(200,168,130,0.2);
+    margin-bottom: 24px;
+    background: rgba(200,168,130,0.03);
+  }
+  .tp-knowledge-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--warm);
+    margin-bottom: 8px;
+    opacity: 0.7;
+  }
+  .tp-knowledge-text {
+    font-size: 0.85rem;
+    line-height: 1.8;
+    color: rgba(250,250,250,0.6);
+    white-space: pre-wrap;
+  }
+
+  /* AI 生成内容 */
+  .tp-ai {
+    margin-bottom: 24px;
+  }
+  .tp-ai-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--warm);
+    margin-bottom: 8px;
+  }
+  .tp-ai-content {
+    font-family: "Noto Serif SC", serif;
+    font-size: 1.1rem;
+    line-height: 2;
+    color: rgba(250,250,250,0.85);
+    padding-left: 20px;
+    border-left: 2px solid rgba(200,168,130,0.15);
+    min-height: 40px;
+  }
+  .tp-ai-empty {
+    color: rgba(250,250,250,0.15);
+    font-style: italic;
+    font-family: "Noto Sans SC", sans-serif;
+    font-size: 0.85rem;
+  }
+
+  /* 实时转写 */
+  .tp-transcript {
+    margin-bottom: 24px;
+  }
+  .tp-transcript-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--warm);
+    margin-bottom: 8px;
+    opacity: 0.7;
+  }
+  .tp-transcript-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tp-t-line {
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: rgba(250,250,250,0.3);
+    transition: all 0.3s;
+  }
+  .tp-t-line:last-child {
+    font-size: 0.95rem;
+    color: rgba(250,250,250,0.85);
+  }
+  .tp-t-line:nth-last-child(2) { color: rgba(250,250,250,0.5); }
+  .tp-t-line:nth-last-child(3) { color: rgba(250,250,250,0.35); }
+
+  /* 提纲导航 */
+  .tp-outline {
+    margin-bottom: 24px;
+  }
+  .tp-outline-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--warm);
+    margin-bottom: 10px;
+    opacity: 0.7;
+  }
+  .tp-ol-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    font-size: 0.82rem;
+    color: rgba(250,250,250,0.25);
+    transition: all 0.3s;
+    border-left: 2px solid transparent;
+  }
+  .tp-ol-item.current {
+    color: var(--warm);
+    border-left-color: var(--warm);
+    background: rgba(200,168,130,0.05);
+  }
+  .tp-ol-item.done {
+    color: rgba(250,250,250,0.4);
+    border-left-color: rgba(200,168,130,0.15);
+  }
+  .tp-ol-item.next {
+    color: rgba(250,250,250,0.5);
+  }
+  .tp-ol-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .tp-ol-num {
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.7rem;
+    opacity: 0.5;
+    min-width: 20px;
+  }
+
+  /* 下一段预告 */
+  .tp-next {
+    padding: 16px 20px;
+    border: 1px solid rgba(200,168,130,0.08);
+    background: rgba(200,168,130,0.02);
+    margin-bottom: 24px;
+  }
+  .tp-next-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    color: var(--warm);
+    margin-bottom: 6px;
+    opacity: 0.5;
+  }
+  .tp-next-title {
+    font-family: "Noto Serif SC", serif;
+    font-size: 1rem;
+    color: rgba(250,250,250,0.5);
+    letter-spacing: 0.04em;
+  }
+
+  /* 连接断开覆盖层 */
+  .tp-disconnected {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(26,26,26,0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 500;
+    gap: 16px;
+    transition: opacity 0.5s;
+  }
+  .tp-disconnected.hidden { opacity: 0; pointer-events: none; }
+  .tp-disconnected-icon {
+    font-size: 2rem;
+    color: var(--warm);
+    opacity: 0.3;
+  }
+  .tp-disconnected-text {
+    font-size: 0.85rem;
+    color: rgba(250,250,250,0.4);
+    letter-spacing: 0.1em;
+  }
+  .tp-disconnected-url {
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: var(--warm);
+    opacity: 0.5;
+    padding: 6px 16px;
+    border: 1px solid rgba(200,168,130,0.2);
+  }
+  .tp-reconnect {
+    margin-top: 8px;
+    padding: 8px 24px;
+    border: 1px solid rgba(200,168,130,0.3);
+    background: transparent;
+    color: var(--warm);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    transition: all 0.3s;
+  }
+  .tp-reconnect:hover { background: rgba(200,168,130,0.1); border-color: var(--warm); }
+
+  /* TTS 朗读指示器 */
+  .tp-speaking {
+    position: fixed;
+    bottom: 20px; right: 20px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--warm);
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 100;
+  }
+  .tp-speaking.active {
+    opacity: 1;
+    animation: tpBreath 1.5s ease-in-out infinite;
+  }
+  @keyframes tpBreath {
+    0%, 100% { box-shadow: 0 0 4px rgba(200,168,130,0.3); }
+    50% { box-shadow: 0 0 16px rgba(200,168,130,0.6); }
+  }
+
+  /* ===== 响应式 ===== */
+  /* 手机竖屏 */
+  @media (max-width: 480px) {
+    html { font-size: 16px; }
+    .tp-header { padding: 8px 12px; gap: 8px; }
+    .tp-main { padding: 16px 12px 80px; }
+    .tp-section-num { font-size: 1.8rem; }
+    .tp-section-title { font-size: 1.2rem; }
+    .tp-ai-content { font-size: 1rem; }
+    .tp-knowledge { padding: 12px 14px; }
+  }
+
+  /* 平板 */
+  @media (min-width: 481px) and (max-width: 1024px) {
+    html { font-size: 18px; }
+    .tp-main { padding: 24px 20px 100px; }
+  }
+
+  /* 副屏/大屏 */
+  @media (min-width: 1025px) {
+    html { font-size: 20px; }
+    .tp-main { max-width: 900px; padding: 32px 24px 100px; }
+    .tp-section-num { font-size: 3rem; }
+    .tp-section-title { font-size: 1.8rem; }
+    .tp-ai-content { font-size: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 状态条 -->
+<div class="tp-header">
+  <span class="tp-logo">提词器</span>
+  <span class="tp-mode-tag" id="tpMode">演讲</span>
+  <span class="tp-status">
+    <span class="tp-dot" id="tpConnDot"></span>
+    <span id="tpConnText">连接中...</span>
+  </span>
+  <span class="tp-timer" id="tpTimer">00:00</span>
+  <div class="tp-font-btns">
+    <button class="tp-font-btn" onclick="adjustFont(-2)" title="缩小">A-</button>
+    <button class="tp-font-btn" onclick="adjustFont(2)" title="放大">A+</button>
+  </div>
+</div>
+
+<!-- 主内容 -->
+<div class="tp-main" id="tpMain">
+  <!-- 当前段落 -->
+  <div class="tp-current">
+    <div class="tp-section-label">当前段落</div>
+    <div class="tp-section-num" id="tpNum">00</div>
+    <div class="tp-section-title" id="tpTitle">等待演讲开始</div>
+  </div>
+
+  <!-- AI 生成内容 -->
+  <div class="tp-ai">
+    <div class="tp-ai-label">AI 辅助</div>
+    <div class="tp-ai-content" id="tpAI">
+      <span class="tp-ai-empty">等待 AI 内容...</span>
+    </div>
+  </div>
+
+  <!-- 实时转写 -->
+  <div class="tp-transcript">
+    <div class="tp-transcript-label">实时转写</div>
+    <div class="tp-transcript-list" id="tpTranscripts">
+      <div class="tp-t-line" style="opacity:0.2">等待语音输入...</div>
+    </div>
+  </div>
+
+  <!-- 知识库 -->
+  <div class="tp-knowledge" id="tpKnowledgeWrap" style="display:none">
+    <div class="tp-knowledge-label">知识库</div>
+    <div class="tp-knowledge-text" id="tpKnowledge"></div>
+  </div>
+
+  <!-- 下一段预告 -->
+  <div class="tp-next" id="tpNextWrap" style="display:none">
+    <div class="tp-next-label">下一段</div>
+    <div class="tp-next-title" id="tpNextTitle"></div>
+  </div>
+
+  <!-- 提纲导航 -->
+  <div class="tp-outline">
+    <div class="tp-outline-label">提纲</div>
+    <div id="tpOutline">
+      <div class="tp-ol-item" style="opacity:0.2">暂无提纲</div>
+    </div>
+  </div>
+</div>
+
+<!-- TTS 朗读指示 -->
+<div class="tp-speaking" id="tpSpeaking"></div>
+
+<!-- 断开连接覆盖 -->
+<div class="tp-disconnected hidden" id="tpDisconnected">
+  <div class="tp-disconnected-icon">&#9671;</div>
+  <div class="tp-disconnected-text">未连接到演讲辅助系统</div>
+  <div class="tp-disconnected-url" id="tpServerUrl"></div>
+  <button class="tp-reconnect" onclick="connectSSE()">重新连接</button>
+</div>
+
+<script>
+// ===== 配置 =====
+// 自动检测后端地址：同主机的 8098 端口
+const LLM_HOST = location.hostname || 'localhost';
+const LLM_URL = `http://${LLM_HOST}:8098`;
+
+let connected = false;
+let eventSource = null;
+let timerStart = 0;
+let timerInterval = null;
+
+// ===== SSE 连接 =====
+function connectSSE() {
+  document.getElementById('tpDisconnected').classList.add('hidden');
+  updateConnStatus('connecting');
+
+  // 先拉取完整状态
+  fetch(`${LLM_URL}/api/teleprompter/state`)
+    .then(r => r.json())
+    .then(data => {
+      applyState(data);
+      startSSE();
+    })
+    .catch(() => {
+      // 后端可能没有 teleprompter 接口（旧版），直接连 SSE
+      startSSE();
+    });
+}
+
+function startSSE() {
+  if (eventSource) {
+    eventSource.close();
+  }
+
+  eventSource = new EventSource(`${LLM_URL}/api/commands`);
+
+  eventSource.onopen = () => {
+    connected = true;
+    updateConnStatus('ok');
+    startTimer();
+  };
+
+  eventSource.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      handleMessage(msg);
+    } catch {}
+  };
+
+  eventSource.onerror = () => {
+    connected = false;
+    updateConnStatus('error');
+    eventSource.close();
+    // 3 秒后重连
+    setTimeout(connectSSE, 3000);
+  };
+}
+
+function updateConnStatus(status) {
+  const dot = document.getElementById('tpConnDot');
+  const text = document.getElementById('tpConnText');
+  const overlay = document.getElementById('tpDisconnected');
+
+  if (status === 'ok') {
+    dot.className = 'tp-dot ok';
+    text.textContent = '已连接';
+    overlay.classList.add('hidden');
+  } else if (status === 'connecting') {
+    dot.className = 'tp-dot warn';
+    text.textContent = '连接中...';
+  } else {
+    dot.className = 'tp-dot';
+    text.textContent = '已断开';
+    overlay.classList.remove('hidden');
+  }
+}
+
+// ===== 消息处理 =====
+function handleMessage(msg) {
+  switch (msg.type) {
+    case 'connected':
+      // SSE 初始连接，获取会话状态
+      if (msg.session) {
+        updateMode(msg.session.system_mode || 'speech');
+      }
+      break;
+
+    case 'teleprompter_sync':
+      // 主屏推送的完整状态
+      if (msg.data) applyState(msg.data);
+      break;
+
+    case 'outline_set':
+      // 远控提纲设置
+      if (msg.data) {
+        const outline = msg.data;
+        const titles = (outline.sections || []).map(s => s.title || '');
+        updateOutline(titles, 0);
+        // 提取知识库
+        const bullets = (outline.sections || []).flatMap(s => s.bullets || []);
+        if (bullets.length) updateKnowledge(bullets.join('\n'));
+      }
+      break;
+
+    case 'slide_goto':
+      if (msg.data && typeof msg.data.index === 'number') {
+        updateCurrentIndex(msg.data.index);
+      }
+      break;
+
+    case 'speak':
+      if (msg.data && msg.data.text) {
+        setSpeaking(true);
+      }
+      break;
+
+    case 'interrupt':
+      setSpeaking(false);
+      break;
+
+    case 'mode_set':
+      if (msg.data) {
+        updateMode(msg.data.system_mode || 'speech');
+      }
+      break;
+
+    case 'session_start':
+      if (msg.data) {
+        updateMode(msg.data.system_mode || 'speech');
+      }
+      startTimer();
+      break;
+  }
+}
+
+// ===== 状态应用 =====
+let currentOutline = [];
+let currentIndex = 0;
+
+function applyState(data) {
+  if (data.outline && data.outline.length) {
+    updateOutline(data.outline, data.current_index || 0);
+  }
+  if (data.knowledge) {
+    updateKnowledge(data.knowledge);
+  }
+  if (data.system_mode) {
+    updateMode(data.system_mode);
+  }
+  if (data.transcripts && data.transcripts.length) {
+    updateTranscripts(data.transcripts);
+  }
+  if (data.ai_content) {
+    updateAI(data.ai_content);
+  }
+  if (typeof data.speaking === 'boolean') {
+    setSpeaking(data.speaking);
+  }
+}
+
+function updateOutline(outline, index) {
+  currentOutline = outline;
+  currentIndex = index || 0;
+
+  // 更新当前段落
+  const num = document.getElementById('tpNum');
+  const title = document.getElementById('tpTitle');
+  if (outline.length > 0) {
+    num.textContent = String(currentIndex + 1).padStart(2, '0');
+    const rawTitle = outline[currentIndex] || '';
+    const dashIdx = rawTitle.indexOf(' — ');
+    if (dashIdx > 0) {
+      title.innerHTML = rawTitle.substring(0, dashIdx) +
+        '<br><span style="font-size:0.75em;color:rgba(250,250,250,0.4);font-weight:300">' +
+        rawTitle.substring(dashIdx + 3) + '</span>';
+    } else {
+      title.textContent = rawTitle;
+    }
+  }
+
+  // 下一段预告
+  const nextWrap = document.getElementById('tpNextWrap');
+  const nextTitle = document.getElementById('tpNextTitle');
+  if (currentIndex < outline.length - 1) {
+    nextWrap.style.display = '';
+    const next = outline[currentIndex + 1];
+    nextTitle.textContent = next.indexOf(' — ') > 0 ? next.substring(0, next.indexOf(' — ')) : next;
+  } else {
+    nextWrap.style.display = 'none';
+  }
+
+  // 提纲列表
+  const container = document.getElementById('tpOutline');
+  container.innerHTML = outline.map((t, i) => {
+    let cls = '';
+    if (i < currentIndex) cls = 'done';
+    else if (i === currentIndex) cls = 'current';
+    else if (i === currentIndex + 1) cls = 'next';
+    const shortTitle = t.indexOf(' — ') > 0 ? t.substring(0, t.indexOf(' — ')) : t;
+    return `<div class="tp-ol-item ${cls}">
+      <span class="tp-ol-dot"></span>
+      <span class="tp-ol-num">${String(i + 1).padStart(2, '0')}</span>
+      ${shortTitle}
+    </div>`;
+  }).join('');
+}
+
+function updateCurrentIndex(index) {
+  currentIndex = index;
+  if (currentOutline.length > 0) {
+    updateOutline(currentOutline, index);
+  }
+}
+
+function updateKnowledge(text) {
+  const wrap = document.getElementById('tpKnowledgeWrap');
+  const el = document.getElementById('tpKnowledge');
+  if (text && text.trim()) {
+    wrap.style.display = '';
+    // 截取前 500 字，避免过长
+    el.textContent = text.length > 500 ? text.substring(0, 500) + '...' : text;
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+function updateTranscripts(lines) {
+  const container = document.getElementById('tpTranscripts');
+  // 只保留最近 8 条
+  const recent = lines.slice(-8);
+  container.innerHTML = recent.map(t =>
+    `<div class="tp-t-line">${t}</div>`
+  ).join('');
+  // 自动滚动到底部
+  container.scrollTop = container.scrollHeight;
+}
+
+function updateAI(content) {
+  const el = document.getElementById('tpAI');
+  if (content && content.trim()) {
+    el.textContent = content;
+    el.classList.remove('tp-ai-empty');
+  } else {
+    el.innerHTML = '<span class="tp-ai-empty">等待 AI 内容...</span>';
+  }
+}
+
+function updateMode(mode) {
+  const el = document.getElementById('tpMode');
+  const modeMap = { speech: '演讲', teacher: '教师', chat: '聊天' };
+  el.textContent = modeMap[mode] || mode;
+}
+
+function setSpeaking(speaking) {
+  const el = document.getElementById('tpSpeaking');
+  el.classList.toggle('active', speaking);
+}
+
+// ===== 计时器 =====
+function startTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerStart = Date.now();
+  timerInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - timerStart) / 1000);
+    const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const s = String(elapsed % 60).padStart(2, '0');
+    document.getElementById('tpTimer').textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+// ===== 字体调节 =====
+function adjustFont(delta) {
+  const html = document.documentElement;
+  const current = parseFloat(getComputedStyle(html).fontSize);
+  const newSize = Math.max(12, Math.min(32, current + delta));
+  html.style.fontSize = newSize + 'px';
+  // 保存到 localStorage
+  localStorage.setItem('tp_font_size', newSize);
+}
+
+// 恢复上次字体大小
+(function() {
+  const saved = localStorage.getItem('tp_font_size');
+  if (saved) document.documentElement.style.fontSize = saved + 'px';
+})();
+
+// ===== 显示服务器地址 =====
+document.getElementById('tpServerUrl').textContent = LLM_URL;
+
+// ===== 启动连接 =====
+connectSSE();
+</script>
+</body>
+</html>

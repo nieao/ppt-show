@@ -855,6 +855,20 @@ _session = {
 _danmaku_buffer = []
 _danmaku_lock = threading.Lock()
 
+# 提词器状态（主屏推送，提词器拉取）
+_teleprompter = {
+    "outline": [],           # 提纲列表
+    "current_index": 0,      # 当前段落
+    "knowledge": "",         # 知识库
+    "system_mode": "speech", # 系统模式
+    "level": 4,              # 难度级别
+    "tone": "easy",          # 当前风格
+    "transcripts": [],       # 最近转写（最多20条）
+    "ai_content": "",        # 最新AI生成内容
+    "speaking": False,       # TTS播放中
+    "ts": 0,                 # 最后更新时间
+}
+
 
 def _push_cmd(cmd_type, data=None):
     """向所有订阅的前端推送命令"""
@@ -1041,6 +1055,26 @@ def api_status():
         "danmaku_count": len(_danmaku_buffer),
         "subscribers": len(_cmd_queues),
     })
+
+
+@app.route("/api/teleprompter/state")
+def api_teleprompter_state():
+    """提词器获取完整状态快照"""
+    return jsonify(_teleprompter)
+
+
+@app.route("/api/teleprompter/sync", methods=["POST"])
+def api_teleprompter_sync():
+    """主屏推送状态到提词器（前端调用）"""
+    data = request.json or {}
+    for key in ("outline", "current_index", "knowledge", "system_mode",
+                "level", "tone", "transcripts", "ai_content", "speaking"):
+        if key in data:
+            _teleprompter[key] = data[key]
+    _teleprompter["ts"] = time.time()
+    # 同时通过 SSE 推送给提词器
+    _push_cmd("teleprompter_sync", _teleprompter)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/interrupt", methods=["POST"])

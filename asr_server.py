@@ -132,6 +132,10 @@ def index():
 def full():
     return send_from_directory(".", "test_full.html")
 
+@app.route("/teleprompter")
+def teleprompter():
+    return send_from_directory(".", "teleprompter.html")
+
 
 @app.route("/transcribe_wav", methods=["POST"])
 def transcribe_wav():

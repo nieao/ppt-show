@@ -1204,6 +1204,7 @@
       <button class="tb-b" onclick="exportHTML();toggleToolbarMenu()">导出HTML</button>
       <button class="tb-b" onclick="exportMD();toggleToolbarMenu()">导出MD</button>
       <button class="tb-b" id="demoBtn" onclick="startDemo();toggleToolbarMenu()">演示</button>
+      <button class="tb-b" onclick="openTeleprompter();toggleToolbarMenu()">提词器</button>
       <button class="tb-b" onclick="openDrawer();toggleToolbarMenu()">演讲设置</button>
     </div>
   </div>
@@ -3029,6 +3030,66 @@ async function processQueue() {
   }
 }
 
+// ===== 提词器同步 =====
+function openTeleprompter() {
+  // 在新窗口打开提词器，显示访问地址
+  const host = location.hostname || 'localhost';
+  const port = location.port || '8099';
+  const url = `http://${host}:${port}/teleprompter`;
+  window.open(url, 'teleprompter', 'width=480,height=800');
+  // 同时同步当前状态到后端
+  syncTeleprompter();
+}
+
+function syncTeleprompter() {
+  // 将当前状态推送到后端，供提词器拉取
+  const data = {
+    outline: outlineItems,
+    current_index: outlineIndex,
+    knowledge: document.getElementById('knowledgeArea').value || '',
+    system_mode: currentSystemMode,
+    level: currentLevel,
+    tone: currentTone,
+    transcripts: recentTranscripts.slice(-8),
+    ai_content: _lastAIContent || '',
+    speaking: ttsSpeaking || false,
+  };
+  fetch(`${LLM_URL}/api/teleprompter/sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  }).catch(() => {});
+}
+
+// 记录最新 AI 内容，供提词器同步
+let _lastAIContent = '';
+
+// 在关键时刻自动同步提词器
+// 1. 翻页时同步
+const _origGoOutline = typeof goOutline === 'function' ? goOutline : null;
+// goOutline 在后面定义，需要延迟挂钩
+setTimeout(() => {
+  if (typeof goOutline === 'function') {
+    const _origGo = goOutline;
+    window.goOutline = function(idx) {
+      _origGo(idx);
+      syncTeleprompter();
+    };
+  }
+}, 500);
+
+// 2. 模式切换时同步（在 setSystemMode 末尾挂钩）
+const _origSetSystemMode = typeof setSystemMode === 'function' ? setSystemMode : null;
+setTimeout(() => {
+  if (typeof setSystemMode === 'function') {
+    const _origSSM = setSystemMode;
+    window.setSystemMode = function(mode) {
+      _origSSM(mode);
+      syncTeleprompter();
+    };
+  }
+}, 500);
+
 // ===== 导出敏感词过滤 =====
 const EXPORT_FILTER_WORDS = [
   /INSTRUCTION:.*$/gim, /Output ONLY.*$/gim, /NO emoji.*$/gim,
@@ -4308,6 +4369,12 @@ genAI = async function(transcript, contextText) {
   // 教师模式：高亮拓扑图中相关节点
   if (currentSystemMode === 'teacher' && topoData) {
     highlightTopoByContent(transcript + ' ' + generatedText);
+  }
+
+  // 同步提词器
+  if (generatedText) {
+    _lastAIContent = generatedText;
+    syncTeleprompter();
   }
 
   // 生成完成后触发梗图（所有模式通用）
