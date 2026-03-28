@@ -1012,6 +1012,91 @@
     position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
     font-size: 0.72rem; color: var(--gray-500); letter-spacing: 0.2em;
   }
+
+  /* ===== 播放控制条（状态机驱动） ===== */
+  .playback-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 48px;
+    background: rgba(26,26,26,0.92);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(200,168,130,0.1);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 16px;
+    z-index: 200;
+    transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.22,1,0.36,1);
+  }
+  .playback-bar.visible { transform: translateY(0); }
+
+  .pb-btn {
+    width: 32px; height: 32px;
+    border: 1px solid rgba(200,168,130,0.25);
+    background: transparent;
+    color: var(--warm);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.9rem;
+    transition: all 0.3s;
+    flex-shrink: 0;
+  }
+  .pb-btn:hover { border-color: var(--warm); background: rgba(200,168,130,0.08); }
+  .pb-btn:disabled { opacity: 0.3; cursor: default; }
+
+  .pb-progress {
+    flex: 1;
+    height: 3px;
+    background: rgba(200,168,130,0.1);
+    border-radius: 2px;
+    position: relative;
+    cursor: pointer;
+  }
+  .pb-progress-fill {
+    height: 100%;
+    background: var(--warm);
+    border-radius: 2px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+  .pb-progress-dots {
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    transform: translateY(-50%);
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .pb-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(200,168,130,0.2);
+    transform: translateX(-50%);
+    transition: all 0.3s;
+    pointer-events: all;
+    cursor: pointer;
+  }
+  .pb-dot.done { background: var(--warm); }
+  .pb-dot.active { background: var(--warm); box-shadow: 0 0 8px rgba(200,168,130,0.5); transform: translateX(-50%) scale(1.4); }
+
+  .pb-info {
+    font-size: 0.68rem;
+    color: rgba(250,250,250,0.35);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pb-state {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--warm);
+    opacity: 0.6;
+    flex-shrink: 0;
+  }
+
+  /* 播放控制条出现时，底部元素上移 */
+  .playback-bar.visible ~ .slide .page-nav { bottom: 68px; }
 </style>
 </head>
 <body>
@@ -1209,6 +1294,20 @@
     <div class="gallery-sub">GOLDEN QUOTES &amp; MEMES</div>
   </div>
   <div class="gallery-grid" id="galleryGrid"></div>
+</div>
+
+<!-- 播放控制条 -->
+<div class="playback-bar" id="playbackBar">
+  <button class="pb-btn" id="pbPrev" onclick="playback.goto(playback.sectionIndex-1)" title="上一段">&#9664;</button>
+  <button class="pb-btn" id="pbToggle" onclick="playback.togglePause()" title="暂停/继续">&#10074;&#10074;</button>
+  <button class="pb-btn" id="pbNext" onclick="playback.goto(playback.sectionIndex+1)" title="下一段">&#9654;</button>
+  <button class="pb-btn" id="pbStop" onclick="playback.stop()" title="停止" style="color:#c87a5a">&#9632;</button>
+  <div class="pb-progress" id="pbProgress">
+    <div class="pb-progress-fill" id="pbFill"></div>
+    <div class="pb-progress-dots" id="pbDots"></div>
+  </div>
+  <span class="pb-info" id="pbInfo">0 / 0</span>
+  <span class="pb-state" id="pbState">IDLE</span>
 </div>
 
 <!-- 幻灯片播放 -->
@@ -2949,6 +3048,384 @@ function filterExportText(text) {
 
 // ===== 自动演示模式 =====
 // URL 加 ?demo 参数自动启动演示
+// ===== PlaybackEngine 状态机 =====
+// 状态：idle → playing → paused → complete
+// 将 Demo 的 setTimeout 链改为事件驱动的队列播放
+class PlaybackEngine {
+  constructor() {
+    this.state = 'idle';       // idle | playing | paused | complete
+    this.sections = [];        // [{setup, lines, tone, level, mode, ...}]
+    this.sectionIndex = -1;
+    this.lineIndex = 0;
+    this.batch = [];
+    this._aborted = false;
+    this._pauseResolve = null; // pause 时用的 Promise resolve
+    this._sleepTimer = null;
+    this._onComplete = null;
+    this.mode = 'speech';      // speech | teacher | chat
+  }
+
+  // 构建段落播放队列（演讲/教师模式通用）
+  static buildSections(config) {
+    // config: { outline, transcripts, tones, levels, mode, knowledge }
+    const sections = [];
+    const outline = config.outline || [];
+    const transcripts = config.transcripts || [];
+    const tones = config.tones || [];
+    const levels = config.levels || [];
+    const mode = config.mode || 'speech';
+
+    for (let i = 0; i < outline.length; i++) {
+      sections.push({
+        title: outline[i],
+        lines: transcripts[i] || [],
+        tone: tones[i] || (mode === 'teacher' ? 'teach_example' : 'easy'),
+        level: levels[i] || 4,
+        mode,
+      });
+    }
+    return sections;
+  }
+
+  // 构建聊天模式播放队列
+  static buildChatSections(config) {
+    // config: { title, dialogue, tones }
+    // 聊天模式按每 3 条对话分为一个 section
+    const dialogue = config.dialogue || [];
+    const tones = config.tones || CHAT_DEMO_TONE_SEQUENCE;
+    const sections = [];
+    let batch = [];
+    let toneIdx = 0;
+
+    for (let i = 0; i < dialogue.length; i++) {
+      batch.push(dialogue[i]);
+      if (batch.length >= 3 || i === dialogue.length - 1) {
+        sections.push({
+          title: config.title || '话题讨论',
+          messages: [...batch],
+          tone: tones[toneIdx % tones.length],
+          mode: 'chat',
+        });
+        toneIdx++;
+        batch = [];
+      }
+    }
+    return sections;
+  }
+
+  // 启动播放
+  async start(sections, opts = {}) {
+    if (this.state === 'playing') return;
+
+    this.sections = sections;
+    this.sectionIndex = 0;
+    this.lineIndex = 0;
+    this.batch = [];
+    this._aborted = false;
+    this.state = 'playing';
+    this.mode = opts.mode || (sections[0] && sections[0].mode) || 'speech';
+    this._onComplete = opts.onComplete || null;
+
+    demoRunning = true;
+    this._showBar();
+    this._updateUI();
+
+    console.log(`[播放] 启动 ${this.mode} 模式, ${sections.length} 段`);
+
+    try {
+      if (this.mode === 'chat') {
+        await this._playChatSections();
+      } else {
+        await this._playSections();
+      }
+    } catch (e) {
+      if (!this._aborted) console.error('[播放] 异常:', e);
+    }
+
+    if (!this._aborted) {
+      this.state = 'complete';
+      this._updateUI();
+      console.log('[播放] 全部播放完成');
+      // 5秒后自动打开梗图墙
+      await this._sleep(5000);
+      if (this.mode !== 'chat' && memeItems.some(m => m.status === 'done')) {
+        openGallery();
+      }
+    }
+
+    demoRunning = false;
+    if (this._onComplete) this._onComplete();
+  }
+
+  // 演讲/教师模式：逐段播放
+  async _playSections() {
+    for (let s = this.sectionIndex; s < this.sections.length; s++) {
+      if (this._aborted) return;
+      this.sectionIndex = s;
+      this.lineIndex = 0;
+      this.batch = [];
+      this._updateUI();
+
+      const sec = this.sections[s];
+      goOutline(s);
+
+      // 设置 tone 和 mode
+      if (sec.mode === 'teacher') {
+        const found = TEACHER_MODES.find(m => m.tone === sec.tone);
+        if (found) setMode(found.mode);
+        if (window.setLevel) window.setLevel(sec.level);
+      } else {
+        const toneToMode = { easy: 'quote', meme: 'example', pro: 'explain', roast: 'summary' };
+        setMode(toneToMode[sec.tone] || 'quote');
+      }
+
+      console.log(`[播放] 第 ${s+1}/${this.sections.length} 段: ${sec.title} (${sec.tone})`);
+
+      // 初始化标题记录
+      if (!titleTranscripts[sec.title]) titleTranscripts[sec.title] = [];
+
+      // 逐句播放
+      for (let i = 0; i < sec.lines.length; i++) {
+        if (this._aborted) return;
+        await this._checkPause();
+        this.lineIndex = i;
+
+        const line = sec.lines[i];
+        this.batch.push(line);
+
+        // TTS 模式：speakText 入队
+        if (ttsEnabled) {
+          speakText(line);
+          await this._sleep(300);
+        } else {
+          addTLine(line);
+          await this._sleep(line.length * 160 + 400 + Math.random() * 600);
+        }
+
+        // 每 5-6 句或最后一句触发 AI 生成
+        const batchSize = sec.mode === 'teacher' ? 5 : 6;
+        if (this.batch.length >= batchSize || i === sec.lines.length - 1) {
+          const batchText = this.batch.join('');
+          const contextText = recentTranscripts.slice(0, -this.batch.length).join(' ');
+          titleTranscripts[sec.title].push(batchText);
+          recentTranscripts.push(...this.batch);
+          if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
+          this.batch = [];
+
+          await this._checkPause();
+          if (this._aborted) return;
+          await genAI(batchText, contextText);
+          await this._sleep(1500);
+        }
+      }
+
+      // 段间停顿
+      await this._sleep(2000);
+      if (s < this.sections.length - 1) await this._sleep(1500);
+    }
+  }
+
+  // 聊天模式：逐组播放
+  async _playChatSections() {
+    const allHistory = [];
+
+    for (let s = this.sectionIndex; s < this.sections.length; s++) {
+      if (this._aborted) return;
+      this.sectionIndex = s;
+      this._updateUI();
+
+      const sec = this.sections[s];
+
+      // 切换 tone
+      const found = CHAT_MODES.find(m => m.tone === sec.tone);
+      if (found) setMode(found.mode);
+
+      // 播放本组对话
+      for (const msg of sec.messages) {
+        if (this._aborted) return;
+        await this._checkPause();
+
+        const displayText = `${msg.speaker === 'A' ? '甲' : '乙'}：${msg.text}`;
+        addChatBubble(msg.speaker, msg.text);
+        allHistory.push(displayText);
+
+        await this._sleep(msg.text.length * 100 + 500 + Math.random() * 600);
+      }
+
+      // 触发 AI 洞察
+      await this._checkPause();
+      if (this._aborted) return;
+
+      const batchText = sec.messages.map(m => `${m.speaker === 'A' ? '甲' : '乙'}：${m.text}`).join('\n');
+      const contextText = allHistory.slice(0, -sec.messages.length).join('\n');
+      await genChatInsight(batchText, contextText);
+      await this._sleep(2000);
+    }
+  }
+
+  // 暂停/恢复切换
+  togglePause() {
+    if (this.state === 'playing') {
+      this.state = 'paused';
+      // 暂停 TTS
+      if (_currentAudio) _currentAudio.pause();
+      this._updateUI();
+      console.log('[播放] 已暂停');
+    } else if (this.state === 'paused') {
+      this.state = 'playing';
+      // 恢复 TTS
+      if (_currentAudio) _currentAudio.play();
+      // 恢复等待中的 _checkPause
+      if (this._pauseResolve) {
+        this._pauseResolve();
+        this._pauseResolve = null;
+      }
+      this._updateUI();
+      console.log('[播放] 已恢复');
+    }
+  }
+
+  // 跳转到指定段
+  async goto(index) {
+    if (index < 0 || index >= this.sections.length) return;
+    if (this.state === 'idle' || this.state === 'complete') return;
+
+    // 停止当前播放
+    this._aborted = true;
+    if (this._sleepTimer) { clearTimeout(this._sleepTimer); this._sleepTimer = null; }
+    if (this._pauseResolve) { this._pauseResolve(); this._pauseResolve = null; }
+    // 清空 TTS 队列
+    ttsQueue.length = 0;
+    if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
+    ttsSpeaking = false;
+
+    // 短暂等待异步清理
+    await sleep(100);
+
+    // 重启播放，从指定段开始
+    this._aborted = false;
+    this.sectionIndex = index;
+    this.state = 'playing';
+    this._updateUI();
+
+    console.log(`[播放] 跳转到第 ${index + 1} 段`);
+
+    try {
+      if (this.mode === 'chat') {
+        await this._playChatSections();
+      } else {
+        await this._playSections();
+      }
+    } catch (e) {
+      if (!this._aborted) console.error('[播放] 跳转异常:', e);
+    }
+
+    if (!this._aborted) {
+      this.state = 'complete';
+      this._updateUI();
+      demoRunning = false;
+    }
+  }
+
+  // 停止播放
+  stop() {
+    this._aborted = true;
+    this.state = 'idle';
+    if (this._sleepTimer) { clearTimeout(this._sleepTimer); this._sleepTimer = null; }
+    if (this._pauseResolve) { this._pauseResolve(); this._pauseResolve = null; }
+    // 清空 TTS
+    ttsQueue.length = 0;
+    if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
+    ttsSpeaking = false;
+
+    demoRunning = false;
+    this._hideBar();
+    this._updateUI();
+    console.log('[播放] 已停止');
+  }
+
+  // 可暂停的 sleep
+  _sleep(ms) {
+    if (this._aborted) return Promise.resolve();
+    return new Promise(resolve => {
+      this._sleepTimer = setTimeout(() => {
+        this._sleepTimer = null;
+        resolve();
+      }, ms);
+    });
+  }
+
+  // 暂停检查点：播放中遇到暂停时阻塞等待恢复
+  _checkPause() {
+    if (this.state !== 'paused') return Promise.resolve();
+    return new Promise(resolve => {
+      this._pauseResolve = resolve;
+    });
+  }
+
+  // 显示/隐藏播放控制条
+  _showBar() {
+    const bar = document.getElementById('playbackBar');
+    if (bar) {
+      bar.classList.add('visible');
+      // 渲染段落进度点
+      const dotsEl = document.getElementById('pbDots');
+      if (dotsEl && this.sections.length > 0) {
+        dotsEl.innerHTML = this.sections.map((_, i) => {
+          const pct = this.sections.length <= 1 ? 50 : (i / (this.sections.length - 1)) * 100;
+          return `<div class="pb-dot" style="position:absolute;left:${pct}%" data-idx="${i}" onclick="playback.goto(${i})"></div>`;
+        }).join('');
+      }
+    }
+  }
+
+  _hideBar() {
+    const bar = document.getElementById('playbackBar');
+    if (bar) bar.classList.remove('visible');
+  }
+
+  // 更新控制条 UI
+  _updateUI() {
+    const info = document.getElementById('pbInfo');
+    const stateEl = document.getElementById('pbState');
+    const fill = document.getElementById('pbFill');
+    const toggle = document.getElementById('pbToggle');
+
+    if (info) info.textContent = `${this.sectionIndex + 1} / ${this.sections.length}`;
+
+    const stateMap = { idle: 'IDLE', playing: 'PLAYING', paused: 'PAUSED', complete: 'COMPLETE' };
+    if (stateEl) stateEl.textContent = stateMap[this.state] || '';
+
+    // 进度条
+    if (fill && this.sections.length > 0) {
+      const pct = ((this.sectionIndex + 1) / this.sections.length) * 100;
+      fill.style.width = pct + '%';
+    }
+
+    // 进度点高亮
+    document.querySelectorAll('.pb-dot').forEach(dot => {
+      const idx = parseInt(dot.dataset.idx);
+      dot.classList.toggle('done', idx < this.sectionIndex);
+      dot.classList.toggle('active', idx === this.sectionIndex);
+    });
+
+    // 暂停/恢复按钮图标
+    if (toggle) {
+      toggle.innerHTML = this.state === 'paused' ? '&#9654;' : '&#10074;&#10074;';
+      toggle.title = this.state === 'paused' ? '继续' : '暂停';
+    }
+
+    // 导航按钮禁用状态
+    const prev = document.getElementById('pbPrev');
+    const next = document.getElementById('pbNext');
+    if (prev) prev.disabled = this.sectionIndex <= 0;
+    if (next) next.disabled = this.sectionIndex >= this.sections.length - 1;
+  }
+}
+
+// 全局播放引擎实例
+const playback = new PlaybackEngine();
+
 const DEMO_OUTLINE = [
   'OpenClaw 个人AI代理 — 本地优先的开源AI助手平台',
   'SOUL.md 人格定义 — 用自然语言定义AI性格',
@@ -3057,80 +3534,27 @@ const DEMO_TRANSCRIPTS = [
 ];
 
 async function runDemo() {
-  console.log('[演示] 启动演讲模式演示');
-
-  // 确保在演讲模式
+  // 演讲模式：通过 PlaybackEngine 状态机播放
   if (currentSystemMode !== 'speech') setSystemMode('speech');
   await sleep(500);
 
-  // 1. 填充大纲
   outlineItems = [...DEMO_OUTLINE];
   outlineIndex = 0;
   renderOutline();
-
-  // 2. 填充知识库
   document.getElementById('knowledgeArea').value = DEMO_KNOWLEDGE;
 
-  // 3. 同步热词 + 立即生成第一张梗图
   await syncHW();
   genFirstMeme();
   await sleep(1000);
 
-  // 4. 逐段播放每个主题
-  for (let section = 0; section < DEMO_OUTLINE.length; section++) {
-    goOutline(section);
+  const sections = PlaybackEngine.buildSections({
+    outline: DEMO_OUTLINE,
+    transcripts: DEMO_TRANSCRIPTS,
+    tones: DEMO_TONES,
+    mode: 'speech',
+  });
 
-    // 切换当前节的风格（通过 mode 映射）
-    const tone = DEMO_TONES[section] || 'easy';
-    const toneToMode = { easy: 'quote', meme: 'example', pro: 'explain', roast: 'summary' };
-    setMode(toneToMode[tone] || 'quote');
-    console.log(`[演示] 第 ${section+1} 节: ${DEMO_OUTLINE[section]} (风格: ${tone})`);
-
-    // 逐条模拟转写，每 4 句触发一次金句
-    const lines = DEMO_TRANSCRIPTS[section] || [];
-    const title = DEMO_OUTLINE[section];
-    let batch = [];
-    if (!titleTranscripts[title]) titleTranscripts[title] = [];
-
-    for (let i = 0; i < lines.length; i++) {
-      batch.push(lines[i]);
-
-      // TTS 模式：speakText 入队，processQueue 播放时自动 addTLine
-      // 非 TTS 模式：手动 addTLine 显示
-      if (ttsEnabled) {
-        speakText(lines[i]);
-        await sleep(300);
-      } else {
-        addTLine(lines[i]);
-        await sleep(lines[i].length * 200 + 500 + Math.random() * 800);
-      }
-
-      // 每 6 句或最后一句触发 AI 生成
-      if (batch.length >= 6 || i === lines.length - 1) {
-        const batchText = batch.join('');
-        const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
-        titleTranscripts[title].push(batchText);
-        recentTranscripts.push(...batch);
-        if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
-        batch = [];
-        await genAI(batchText, contextText);
-        await sleep(1500);
-      }
-    }
-
-    // 等待生成完成
-    await sleep(2000);
-
-    if (section < DEMO_OUTLINE.length - 1) {
-      await sleep(2000);
-    }
-  }
-
-  console.log('[演示] 全部播放完成');
-  await sleep(5000);
-  if (memeItems.some(m => m.status === 'done')) {
-    openGallery();
-  }
+  return playback.start(sections, { mode: 'speech' });
 }
 
 // ===== 教师模式演示数据 =====
@@ -3260,80 +3684,34 @@ const TEACHER_DEMO_TRANSCRIPTS = [
 ];
 
 async function runTeacherDemo() {
-  console.log('[演示] 启动教师模式演示');
-
-  // 确保在教师模式
+  // 教师模式：通过 PlaybackEngine 状态机播放
   if (currentSystemMode !== 'teacher') setSystemMode('teacher');
   await sleep(500);
 
-  // 填充大纲
   outlineItems = [...TEACHER_DEMO_OUTLINE];
   outlineIndex = 0;
   renderOutline();
-
-  // 填充知识库
   document.getElementById('knowledgeArea').value = TEACHER_DEMO_KNOWLEDGE;
 
-  // 生成拓扑图 + 第一张梗图
   await sleep(1000);
   genFirstMeme();
   await generateTopology();
   await sleep(2000);
 
-  // 逐段教学
-  for (let section = 0; section < TEACHER_DEMO_OUTLINE.length; section++) {
-    goOutline(section);
+  const sections = PlaybackEngine.buildSections({
+    outline: TEACHER_DEMO_OUTLINE,
+    transcripts: TEACHER_DEMO_TRANSCRIPTS,
+    tones: TEACHER_DEMO_TONES,
+    levels: TEACHER_DEMO_LEVELS,
+    mode: 'teacher',
+  });
 
-    // 切换教师模式的tone
-    const tone = TEACHER_DEMO_TONES[section] || 'teach_example';
-    const modes = TEACHER_MODES;
-    const found = modes.find(m => m.tone === tone);
-    if (found) setMode(found.mode);
-
-    // 调整级别（使用全局 setLevel，同时更新 UI + 刻度 + currentLevel）
-    const level = TEACHER_DEMO_LEVELS[section] || 4;
-    if (window.setLevel) window.setLevel(level);
-
-    console.log(`[演示] 第 ${section+1} 课: ${TEACHER_DEMO_OUTLINE[section]} (${tone}, 级别${level})`);
-
-    const lines = TEACHER_DEMO_TRANSCRIPTS[section] || [];
-    const title = TEACHER_DEMO_OUTLINE[section];
-    let batch = [];
-    if (!titleTranscripts[title]) titleTranscripts[title] = [];
-
-    for (let i = 0; i < lines.length; i++) {
-      batch.push(lines[i]);
-
-      if (ttsEnabled) {
-        speakText(lines[i]);
-        await sleep(300);
-      } else {
-        addTLine(lines[i]);
-        await sleep(lines[i].length * 180 + 400 + Math.random() * 600);
-      }
-
-      if (batch.length >= 5 || i === lines.length - 1) {
-        const batchText = batch.join('');
-        const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
-        titleTranscripts[title].push(batchText);
-        recentTranscripts.push(...batch);
-        if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
-        batch = [];
-        await genAI(batchText, contextText);
-        await sleep(1500);
-      }
-    }
-
-    await sleep(2000);
-    if (section < TEACHER_DEMO_OUTLINE.length - 1) await sleep(1500);
-  }
-
-  console.log('[演示] 教师模式演示完成');
+  return playback.start(sections, { mode: 'teacher' });
 }
 
 // ===== 小学科学范例运行 =====
 async function runScienceDemo() {
-  console.log('[演示] 启动小学科学范例');
+  // 小学科学：通过 PlaybackEngine 状态机播放
   if (currentSystemMode !== 'teacher') setSystemMode('teacher');
   await sleep(500);
 
@@ -3347,48 +3725,15 @@ async function runScienceDemo() {
   await generateTopology();
   await sleep(2000);
 
-  for (let section = 0; section < SCIENCE_DEMO_OUTLINE.length; section++) {
-    goOutline(section);
+  const sections = PlaybackEngine.buildSections({
+    outline: SCIENCE_DEMO_OUTLINE,
+    transcripts: SCIENCE_DEMO_TRANSCRIPTS,
+    tones: SCIENCE_DEMO_TONES,
+    levels: SCIENCE_DEMO_LEVELS,
+    mode: 'teacher',
+  });
 
-    const tone = SCIENCE_DEMO_TONES[section] || 'teach_example';
-    const modes = TEACHER_MODES;
-    const found = modes.find(m => m.tone === tone);
-    if (found) setMode(found.mode);
-
-    if (window.setLevel) window.setLevel(SCIENCE_DEMO_LEVELS[section] || 2);
-
-    console.log(`[演示] 第 ${section+1} 课: ${SCIENCE_DEMO_OUTLINE[section]} (${tone}, 级别${currentLevel})`);
-
-    const lines = SCIENCE_DEMO_TRANSCRIPTS[section] || [];
-    const title = SCIENCE_DEMO_OUTLINE[section];
-    let batch = [];
-    if (!titleTranscripts[title]) titleTranscripts[title] = [];
-
-    for (let i = 0; i < lines.length; i++) {
-      batch.push(lines[i]);
-      if (ttsEnabled) {
-        speakText(lines[i]);
-        await sleep(300);
-      } else {
-        addTLine(lines[i]);
-        await sleep(lines[i].length * 180 + 400 + Math.random() * 600);
-      }
-
-      if (batch.length >= 5 || i === lines.length - 1) {
-        const batchText = batch.join('');
-        const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
-        titleTranscripts[title].push(batchText);
-        recentTranscripts.push(...batch);
-        if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
-        batch = [];
-        await genAI(batchText, contextText);
-        await sleep(1500);
-      }
-    }
-    await sleep(2000);
-    if (section < SCIENCE_DEMO_OUTLINE.length - 1) await sleep(1500);
-  }
-  console.log('[演示] 小学科学范例完成');
+  return playback.start(sections, { mode: 'teacher' });
 }
 
 // ===== 聊天模式演示数据 =====
@@ -3415,59 +3760,25 @@ const CHAT_DEMO_DIALOGUE = [
 const CHAT_DEMO_TONE_SEQUENCE = ['chat_data', 'chat_expand', 'chat_counter', 'chat_action'];
 
 async function runChatDemo() {
-  console.log('[演示] 启动聊天模式演示');
-
-  // 确保在聊天模式
+  // 聊天模式：通过 PlaybackEngine 状态机播放
   if (currentSystemMode !== 'chat') setSystemMode('chat');
   await sleep(600);
 
-  // 更新左侧标题
   document.getElementById('outlineNum').textContent = '';
   document.getElementById('outlineTitle').textContent = 'AI 会取代程序员吗？';
 
-  // 清空 AI 区域
   const area = document.getElementById('aiArea');
   area.innerHTML = '';
   _chatInsightCount = 0;
-
-  let toneIdx = 0;
-  let batch = [];
-  const conversationHistory = []; // 累积对话上下文
-
-  // 清空转写区，准备显示聊天气泡
   document.getElementById('tLines').innerHTML = '';
 
-  for (let i = 0; i < CHAT_DEMO_DIALOGUE.length; i++) {
-    const msg = CHAT_DEMO_DIALOGUE[i];
-    const displayText = `${msg.speaker === 'A' ? '甲' : '乙'}：${msg.text}`;
+  const sections = PlaybackEngine.buildChatSections({
+    title: 'AI 会取代程序员吗？',
+    dialogue: CHAT_DEMO_DIALOGUE,
+    tones: CHAT_DEMO_TONE_SEQUENCE,
+  });
 
-    // 用对话气泡展示（不走 addTLine）
-    addChatBubble(msg.speaker, msg.text);
-    conversationHistory.push(displayText);
-
-    // 模拟说话停顿
-    await sleep(msg.text.length * 100 + 500 + Math.random() * 600);
-
-    batch.push(displayText);
-
-    // 每 3 条对话或最后一条触发 AI 洞察
-    if (batch.length >= 3 || i === CHAT_DEMO_DIALOGUE.length - 1) {
-      // 切换 tone
-      const tone = CHAT_DEMO_TONE_SEQUENCE[toneIdx % CHAT_DEMO_TONE_SEQUENCE.length];
-      const found = CHAT_MODES.find(m => m.tone === tone);
-      if (found) setMode(found.mode);
-      toneIdx++;
-
-      const batchText = batch.join('\n');
-      const contextText = conversationHistory.slice(0, -batch.length).join('\n');
-      batch = [];
-
-      await genChatInsight(batchText, contextText);
-      await sleep(2000);
-    }
-  }
-
-  console.log('[演示] 聊天模式演示完成');
+  return playback.start(sections, { mode: 'chat' });
 }
 
 // ===== 统一演示入口 =====
@@ -3476,7 +3787,8 @@ let _pendingDemoType = null;  // 'speech' | 'teacher' | 'science'
 
 function startDemo() {
   if (demoRunning) {
-    console.log('[演示] 已在运行中');
+    // 已在播放中，停止当前播放
+    playback.stop();
     return;
   }
 
@@ -3638,45 +3950,21 @@ async function _fillSpeechContent(data, fillMode) {
   await syncHW();
 
   if (fillMode === 'demo' && data.transcripts) {
-    // Demo 模式：自动播放
+    // Demo 模式：通过 PlaybackEngine 状态机播放
     closeDrawer();
     await sleep(500);
-    demoRunning = true;
-
-    const tones = ['easy', 'meme', 'pro', 'roast', 'easy', 'meme'];
-    const toneToMode = { easy: 'quote', meme: 'example', pro: 'explain', roast: 'summary' };
     genFirstMeme();
     await sleep(1000);
 
-    for (let s = 0; s < outlineItems.length; s++) {
-      goOutline(s);
-      const tone = tones[s % tones.length];
-      setMode(toneToMode[tone] || 'quote');
+    const tones = ['easy', 'meme', 'pro', 'roast', 'easy', 'meme'];
+    const sections = PlaybackEngine.buildSections({
+      outline: outlineItems,
+      transcripts: data.transcripts,
+      tones: tones.slice(0, outlineItems.length),
+      mode: 'speech',
+    });
 
-      const lines = data.transcripts[s] || [];
-      const title = outlineItems[s];
-      let batch = [];
-      if (!titleTranscripts[title]) titleTranscripts[title] = [];
-
-      for (let i = 0; i < lines.length; i++) {
-        batch.push(lines[i]);
-        addTLine(lines[i]);
-        await sleep(lines[i].length * 150 + 400 + Math.random() * 600);
-
-        if (batch.length >= 5 || i === lines.length - 1) {
-          const batchText = batch.join('');
-          const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
-          titleTranscripts[title].push(batchText);
-          recentTranscripts.push(...batch);
-          if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
-          batch = [];
-          await genAI(batchText, contextText);
-          await sleep(1500);
-        }
-      }
-      await sleep(2000);
-    }
-    demoRunning = false;
+    await playback.start(sections, { mode: 'speech' });
   } else {
     // 提纲模式：只填充，关闭抽屉
     closeDrawer();
@@ -3699,47 +3987,23 @@ async function _fillTeacherContent(data, fillMode) {
   await sleep(500);
 
   if (fillMode === 'demo' && data.transcripts) {
+    // Demo 模式：通过 PlaybackEngine 状态机播放
     closeDrawer();
     await sleep(500);
-    demoRunning = true;
-
-    const levels = data.levels || [];
-    const tones = data.tones || ['teach_example', 'teach_quote', 'teach_script'];
     genFirstMeme();
     await sleep(1000);
 
-    for (let s = 0; s < outlineItems.length; s++) {
-      goOutline(s);
+    const tones = data.tones || ['teach_example', 'teach_quote', 'teach_script'];
+    const levels = data.levels || [];
+    const sections = PlaybackEngine.buildSections({
+      outline: outlineItems,
+      transcripts: data.transcripts,
+      tones: tones,
+      levels: levels,
+      mode: 'teacher',
+    });
 
-      const tone = tones[s % tones.length];
-      const found = TEACHER_MODES.find(m => m.tone === tone);
-      if (found) setMode(found.mode);
-      if (window.setLevel && levels[s]) window.setLevel(levels[s]);
-
-      const lines = data.transcripts[s] || [];
-      const title = outlineItems[s];
-      let batch = [];
-      if (!titleTranscripts[title]) titleTranscripts[title] = [];
-
-      for (let i = 0; i < lines.length; i++) {
-        batch.push(lines[i]);
-        addTLine(lines[i]);
-        await sleep(lines[i].length * 140 + 400 + Math.random() * 600);
-
-        if (batch.length >= 5 || i === lines.length - 1) {
-          const batchText = batch.join('');
-          const contextText = recentTranscripts.slice(0, -batch.length).join(' ');
-          titleTranscripts[title].push(batchText);
-          recentTranscripts.push(...batch);
-          if (recentTranscripts.length > 8) recentTranscripts.splice(0, recentTranscripts.length - 8);
-          batch = [];
-          await genAI(batchText, contextText);
-          await sleep(1500);
-        }
-      }
-      await sleep(2000);
-    }
-    demoRunning = false;
+    await playback.start(sections, { mode: 'teacher' });
   } else {
     closeDrawer();
   }
@@ -3754,47 +4018,23 @@ async function _fillChatContent(data, fillMode) {
   document.getElementById('outlineTitle').textContent = data.title || '话题讨论';
 
   if (fillMode === 'demo' && data.dialogue) {
+    // Demo 模式：通过 PlaybackEngine 状态机播放
     closeDrawer();
     await sleep(500);
-    demoRunning = true;
 
     const area = document.getElementById('aiArea');
     area.innerHTML = '';
     _chatInsightCount = 0;
-
-    const toneSeq = data.tones || CHAT_DEMO_TONE_SEQUENCE;
-    let toneIdx = 0;
-    let batch = [];
-    const history = [];
-
-    // 清空转写区
     document.getElementById('tLines').innerHTML = '';
 
-    for (let i = 0; i < data.dialogue.length; i++) {
-      const msg = data.dialogue[i];
-      const displayText = `${msg.speaker === 'A' ? '甲' : '乙'}：${msg.text}`;
+    const toneSeq = data.tones || CHAT_DEMO_TONE_SEQUENCE;
+    const sections = PlaybackEngine.buildChatSections({
+      title: data.title || '话题讨论',
+      dialogue: data.dialogue,
+      tones: toneSeq,
+    });
 
-      addChatBubble(msg.speaker, msg.text);
-      history.push(displayText);
-      await sleep(msg.text.length * 100 + 500 + Math.random() * 600);
-
-      batch.push(displayText);
-
-      if (batch.length >= 3 || i === data.dialogue.length - 1) {
-        const tone = toneSeq[toneIdx % toneSeq.length];
-        const found = CHAT_MODES.find(m => m.tone === tone);
-        if (found) setMode(found.mode);
-        toneIdx++;
-
-        const batchText = batch.join('\n');
-        const contextText = history.slice(0, -batch.length).join('\n');
-        batch = [];
-
-        await genChatInsight(batchText, contextText);
-        await sleep(2000);
-      }
-    }
-    demoRunning = false;
+    await playback.start(sections, { mode: 'chat' });
   } else {
     // 提纲模式：聊天模式只填标题，等用户真人录音
     closeDrawer();
