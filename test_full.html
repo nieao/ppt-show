@@ -1027,9 +1027,21 @@
     gap: 16px;
     z-index: 200;
     transform: translateY(100%);
-    transition: transform 0.4s cubic-bezier(0.22,1,0.36,1);
+    opacity: 0;
+    transition: transform 0.5s cubic-bezier(0.22,1,0.36,1), opacity 0.5s ease;
+    pointer-events: none;
   }
-  .playback-bar.visible { transform: translateY(0); }
+  .playback-bar.visible { transform: translateY(0); opacity: 0.15; pointer-events: all; }
+  .playback-bar.visible:hover { opacity: 1; }
+  /* 底部悬停唤醒区 */
+  .playback-hover-zone {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 60px;
+    z-index: 199;
+    display: none;
+  }
+  .playback-hover-zone.active { display: block; }
 
   .pb-btn {
     width: 32px; height: 32px;
@@ -1244,6 +1256,34 @@
         </div>
       </div>
     </div>
+    <div class="drw-s" id="bookImportSection" style="display:none">
+      <div class="drw-l">导入书籍（教师模式）</div>
+      <div class="dr" style="gap:8px;margin-bottom:8px">
+        <label class="db" style="flex:1;text-align:center;cursor:pointer;position:relative">
+          选择文件
+          <input type="file" id="bookFileInput" accept=".pdf,.docx,.doc,.txt,.md,.epub,.mobi" style="position:absolute;inset:0;opacity:0;cursor:pointer" onchange="uploadBook(this)" />
+        </label>
+      </div>
+      <div class="dh" id="bookFileHint">支持 PDF / DOCX / TXT / EPUB / MOBI</div>
+      <div id="bookProgress" style="display:none;margin-top:8px">
+        <div style="font-size:0.78rem;color:var(--warm);display:flex;align-items:center;gap:6px">
+          <div class="ld" style="display:inline-flex;gap:3px"><span></span><span></span><span></span></div>
+          <span id="bookProgressText">正在解析...</span>
+        </div>
+      </div>
+      <div id="bookChapters" style="display:none;margin-top:12px">
+        <div style="font-size:0.72rem;color:var(--gray-500);margin-bottom:8px">
+          <span id="bookTitle" style="color:var(--warm)"></span>
+          <span id="bookMeta" style="margin-left:8px"></span>
+        </div>
+        <div id="bookChapterList" style="max-height:200px;overflow-y:auto"></div>
+        <div class="dr" style="gap:8px;margin-top:10px">
+          <button class="db" id="bookGenBtn" onclick="generateBookLesson('outline')" style="flex:1">生成提纲</button>
+          <button class="db" id="bookDemoBtn" onclick="generateBookLesson('demo')" style="flex:1;background:var(--warm);color:#fff;border-color:var(--warm)">自学模式</button>
+        </div>
+        <div class="dh">生成提纲：填充后手动讲解 &nbsp;|&nbsp; 自学模式：AI 自动生成讲稿并播放</div>
+      </div>
+    </div>
     <div class="drw-s">
       <div class="drw-l">演讲提纲</div>
       <ul class="ol-list" id="olList"></ul>
@@ -1297,6 +1337,8 @@
   <div class="gallery-grid" id="galleryGrid"></div>
 </div>
 
+<!-- 播放控制条悬停唤醒区 -->
+<div class="playback-hover-zone" id="playbackHoverZone"></div>
 <!-- 播放控制条 -->
 <div class="playback-bar" id="playbackBar">
   <button class="pb-btn" id="pbPrev" onclick="playback.goto(playback.sectionIndex-1)" title="上一段">&#9664;</button>
@@ -3427,6 +3469,7 @@ class PlaybackEngine {
   // 显示/隐藏播放控制条
   _showBar() {
     const bar = document.getElementById('playbackBar');
+    const zone = document.getElementById('playbackHoverZone');
     if (bar) {
       bar.classList.add('visible');
       // 渲染段落进度点
@@ -3438,11 +3481,14 @@ class PlaybackEngine {
         }).join('');
       }
     }
+    if (zone) zone.classList.add('active');
   }
 
   _hideBar() {
     const bar = document.getElementById('playbackBar');
+    const zone = document.getElementById('playbackHoverZone');
     if (bar) bar.classList.remove('visible');
+    if (zone) zone.classList.remove('active');
   }
 
   // 更新控制条 UI
@@ -3916,6 +3962,23 @@ if (window.location.search.includes('chat-demo')) {
   setTimeout(startDemo, 2000);
 }
 
+// ===== 播放控制条悬停唤醒 =====
+(function() {
+  const zone = document.getElementById('playbackHoverZone');
+  const bar = document.getElementById('playbackBar');
+  if (!zone || !bar) return;
+  // 鼠标进入底部区域时唤醒控制条
+  zone.addEventListener('mouseenter', () => {
+    if (bar.classList.contains('visible')) bar.style.opacity = '1';
+  });
+  zone.addEventListener('mouseleave', () => {
+    if (bar.classList.contains('visible') && !bar.matches(':hover')) bar.style.opacity = '';
+  });
+  bar.addEventListener('mouseleave', () => {
+    bar.style.opacity = '';
+  });
+})();
+
 // ===== 话题一键展开 =====
 let _topicExpanding = false;
 
@@ -4206,6 +4269,10 @@ function setSystemMode(mode) {
 
   // 显示/隐藏拓扑图
   document.getElementById('topoArea').classList.toggle('visible', mode === 'teacher');
+
+  // 显示/隐藏书籍导入区块（仅教师模式）
+  const bookSection = document.getElementById('bookImportSection');
+  if (bookSection) bookSection.style.display = mode === 'teacher' ? '' : 'none';
 
   // 聊天模式切换 body class
   document.querySelector('.slide').classList.toggle('chat-mode', mode === 'chat');
@@ -5096,6 +5163,181 @@ function showDanmaku(dm) {
 
 // 自动连接远控 SSE
 connectRemoteSSE();
+
+// ===== 书籍导入 =====
+let _bookId = null;
+let _bookChapters = [];
+
+async function uploadBook(input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const progress = document.getElementById('bookProgress');
+  const progressText = document.getElementById('bookProgressText');
+  const chaptersDiv = document.getElementById('bookChapters');
+  const hint = document.getElementById('bookFileHint');
+
+  progress.style.display = '';
+  chaptersDiv.style.display = 'none';
+  progressText.textContent = `正在解析 ${file.name}...`;
+  hint.textContent = file.name;
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const res = await fetch(`${LLM_URL}/api/book/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    _bookId = data.book_id;
+    _bookChapters = data.chapters || [];
+
+    // 显示章节列表
+    document.getElementById('bookTitle').textContent = data.title;
+    document.getElementById('bookMeta').textContent = `${data.char_count} 字 / ${data.chapter_count} 章`;
+
+    const listEl = document.getElementById('bookChapterList');
+    listEl.innerHTML = _bookChapters.map((ch, i) => `
+      <label class="ol-i" style="cursor:pointer">
+        <input type="checkbox" checked data-idx="${i}" style="accent-color:var(--warm)" />
+        <span class="ol-d"></span>
+        <span class="ol-t">${ch.title}</span>
+        <span style="margin-left:auto;font-size:0.68rem;color:var(--gray-500)">${ch.char_count}字</span>
+      </label>
+    `).join('');
+
+    progress.style.display = 'none';
+    chaptersDiv.style.display = '';
+    progressText.textContent = '解析完成';
+
+  } catch (e) {
+    progressText.textContent = `解析失败: ${e.message}`;
+    setTimeout(() => { progress.style.display = 'none'; }, 5000);
+  }
+
+  // 清空 input 以便重复选择同一文件
+  input.value = '';
+}
+
+async function generateBookLesson(fillMode) {
+  if (!_bookId) return;
+
+  // 获取选中的章节
+  const checkboxes = document.querySelectorAll('#bookChapterList input[type=checkbox]:checked');
+  const indices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.idx));
+  if (indices.length === 0) {
+    document.getElementById('bookProgressText').textContent = '请至少选择一个章节';
+    document.getElementById('bookProgress').style.display = '';
+    setTimeout(() => { document.getElementById('bookProgress').style.display = 'none'; }, 3000);
+    return;
+  }
+
+  const progress = document.getElementById('bookProgress');
+  const progressText = document.getElementById('bookProgressText');
+  const genBtn = document.getElementById('bookGenBtn');
+  const demoBtn = document.getElementById('bookDemoBtn');
+  genBtn.disabled = demoBtn.disabled = true;
+  progress.style.display = '';
+  progressText.textContent = `正在生成教学内容（${indices.length} 章）...`;
+
+  try {
+    const res = await fetch(`${LLM_URL}/api/book/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        book_id: _bookId,
+        chapters: indices,
+        level: currentLevel,
+        max_chapters: 10,
+      }),
+    });
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let fullText = '';
+    let result = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      fullText += dec.decode(value);
+
+      // 实时解析进度
+      for (const line of fullText.split('\n')) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const d = JSON.parse(line.slice(6));
+          if (d.progress === 'chapter') {
+            progressText.textContent = `正在生成第 ${d.index + 1} 章: ${d.title}`;
+          } else if (d.progress === 'done') {
+            progressText.textContent = `第 ${d.index + 1} 章完成: ${d.title}`;
+          } else if (d.progress === 'complete' && d.result) {
+            result = d.result;
+          }
+        } catch {}
+      }
+      // 只保留最后未处理的部分
+      const lastNewline = fullText.lastIndexOf('\n');
+      if (lastNewline > 0) fullText = fullText.substring(lastNewline + 1);
+    }
+
+    if (!result) throw new Error('未收到生成结果');
+
+    progressText.textContent = '生成完成，正在填充...';
+
+    // 切换到教师模式
+    if (currentSystemMode !== 'teacher') setSystemMode('teacher');
+    await sleep(300);
+
+    // 填充提纲
+    outlineItems = result.outline || [];
+    outlineIndex = 0;
+    renderOutline();
+
+    // 填充知识库
+    if (result.knowledge) {
+      document.getElementById('knowledgeArea').value = result.knowledge;
+    }
+
+    // 生成拓扑图
+    await generateTopology();
+
+    if (fillMode === 'demo' && result.transcripts) {
+      // 自学模式：用 PlaybackEngine 自动播放
+      closeDrawer();
+      await sleep(500);
+      genFirstMeme();
+      await sleep(1000);
+
+      const sections = PlaybackEngine.buildSections({
+        outline: result.outline,
+        transcripts: result.transcripts,
+        tones: result.tones || [],
+        levels: result.levels || [],
+        mode: 'teacher',
+      });
+
+      await playback.start(sections, { mode: 'teacher' });
+    } else {
+      // 提纲模式：只填充
+      closeDrawer();
+    }
+
+    progressText.textContent = fillMode === 'demo' ? '自学播放中...' : '提纲已填充，开始教学';
+    setTimeout(() => { progress.style.display = 'none'; }, 3000);
+
+  } catch (e) {
+    console.error('[书籍] 生成失败:', e);
+    progressText.textContent = `失败: ${e.message}`;
+    setTimeout(() => { progress.style.display = 'none'; }, 5000);
+  } finally {
+    genBtn.disabled = demoBtn.disabled = false;
+  }
+}
 </script>
 </body>
 </html>
