@@ -1385,6 +1385,8 @@ def api_book_upload():
     try:
         from book_parser import parse_file
         result = parse_file(tmp.name)
+        # 用原始文件名作为标题
+        result["title"] = os.path.splitext(filename)[0]
         # 缓存解析结果
         book_id = f"book_{int(time.time())}"
         _book_cache[book_id] = result

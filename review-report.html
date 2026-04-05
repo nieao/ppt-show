@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SWE 技术评审报告 — PPT Show</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;600&display=swap');
+
+  :root {
+    --black: #1a1a1a;
+    --dark: #2d2d2d;
+    --gray-900: #3a3a3a;
+    --gray-700: #555;
+    --gray-500: #888;
+    --gray-300: #bbb;
+    --gray-100: #e8e8e8;
+    --white: #fafafa;
+    --warm: #c8a882;
+    --warm-light: #e8d5c0;
+    --warm-bg: #f5f0eb;
+    --red: #c0392b;
+    --red-light: #fdf0ef;
+    --green: #27ae60;
+    --green-light: #eefaf3;
+    --orange: #e67e22;
+    --orange-light: #fef5ec;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--white);
+    color: var(--dark);
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 建筑网格装饰 */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 50%; left: 50%;
+    width: 1px; height: 100vh;
+    background: var(--gray-100);
+    opacity: 0.03;
+    z-index: -1;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 48px;
+  }
+
+  /* 顶部暖色线 */
+  .top-line {
+    height: 3px;
+    background: var(--warm);
+  }
+
+  /* 导航 */
+  nav {
+    position: sticky;
+    top: 0;
+    background: rgba(250,250,250,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--gray-100);
+    z-index: 100;
+    padding: 16px 0;
+  }
+  nav .container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  nav .brand {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+    color: var(--black);
+  }
+  nav .meta {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    letter-spacing: 0.15em;
+  }
+
+  /* 段落标签 */
+  .section-tag {
+    font-size: 0.72rem;
+    letter-spacing: 0.35em;
+    color: var(--warm);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+
+  /* 段落编号 */
+  .section-num {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 0.85rem;
+    color: var(--gray-300);
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--black);
+    margin: 80px 0 16px;
+    line-height: 1.3;
+  }
+  h1 .subtitle {
+    display: block;
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--gray-500);
+    margin-top: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  h2 {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--black);
+    margin: 80px 0 24px;
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--gray-900);
+    margin: 32px 0 16px;
+  }
+
+  p { margin: 0 0 16px; color: var(--dark); }
+
+  /* 总览卡片 */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 32px 0 48px;
+  }
+  .overview-card {
+    border: 1px solid var(--gray-100);
+    padding: 24px;
+    position: relative;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .overview-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 0; height: 2px;
+    background: var(--warm);
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .overview-card:hover { transform: translateY(-4px); }
+  .overview-card:hover::before { width: 100%; }
+  .overview-card .label {
+    font-size: 0.72rem;
+    letter-spacing: 0.25em;
+    color: var(--gray-500);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .overview-card .value {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--black);
+  }
+  .overview-card .detail {
+    font-size: 0.82rem;
+    color: var(--gray-500);
+    margin-top: 4px;
+  }
+  .overview-card.fail .value { color: var(--red); }
+  .overview-card.warn .value { color: var(--orange); }
+  .overview-card.pass .value { color: var(--green); }
+
+  /* 表格 */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0;
+    font-size: 0.9rem;
+  }
+  th {
+    text-align: left;
+    padding: 12px 16px;
+    border-bottom: 2px solid var(--gray-100);
+    font-weight: 500;
+    color: var(--gray-700);
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--gray-100);
+    vertical-align: top;
+  }
+  tr:hover td { background: var(--warm-bg); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 12px;
+    border-radius: 2px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+  .badge-fail { background: var(--red-light); color: var(--red); border: 1px solid rgba(192,57,43,0.2); }
+  .badge-pass { background: var(--green-light); color: var(--green); border: 1px solid rgba(39,174,96,0.2); }
+  .badge-warn { background: var(--orange-light); color: var(--orange); border: 1px solid rgba(230,126,34,0.2); }
+  .badge-blocker { background: var(--red); color: white; }
+  .badge-major { background: var(--orange); color: white; }
+  .badge-minor { background: var(--gray-500); color: white; }
+
+  .score {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  .score-fail { color: var(--red); }
+  .score-warn { color: var(--orange); }
+  .score-pass { color: var(--green); }
+
+  /* 发现列表 */
+  .finding {
+    border: 1px solid var(--gray-100);
+    padding: 20px 24px;
+    margin: 16px 0;
+    position: relative;
+    transition: all 0.3s ease;
+  }
+  .finding:hover { border-color: var(--warm-light); }
+  .finding .finding-id {
+    font-family: monospace;
+    font-size: 0.8rem;
+    color: var(--warm);
+    margin-bottom: 4px;
+  }
+  .finding .finding-title {
+    font-weight: 600;
+    color: var(--black);
+    margin-bottom: 8px;
+  }
+  .finding .finding-body {
+    font-size: 0.88rem;
+    color: var(--gray-700);
+    line-height: 1.7;
+  }
+  .finding .finding-meta {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* 暗色总结区 */
+  .dark-section {
+    background: var(--black);
+    color: var(--white);
+    padding: 80px 0;
+    margin: 80px 0 0;
+  }
+  .dark-section h2 {
+    color: var(--white);
+    margin-top: 0;
+  }
+  .dark-section p { color: rgba(250,250,250,0.75); }
+  .dark-section .highlight {
+    color: var(--warm);
+    font-weight: 600;
+  }
+  .dark-section .verdict {
+    font-family: "Noto Serif SC", Georgia, serif;
+    font-size: 3rem;
+    font-weight: 700;
+    color: var(--red);
+    margin: 24px 0;
+    letter-spacing: 0.05em;
+  }
+  .dark-section .verdict-pass {
+    color: var(--green);
+  }
+  .dark-section blockquote {
+    border-left: 2px solid var(--warm-light);
+    padding-left: 24px;
+    margin: 24px 0;
+    font-style: italic;
+    color: rgba(250,250,250,0.6);
+  }
+  .dark-section .path-item {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .dark-section .path-num {
+    font-family: "Noto Serif SC", Georgia, serif;
+    color: var(--warm);
+    font-size: 1.2rem;
+    min-width: 30px;
+  }
+
+  /* 亮点 */
+  .bright-section {
+    background: var(--warm-bg);
+    padding: 48px;
+    margin: 48px 0;
+    border: 1px solid var(--warm-light);
+  }
+  .bright-section h3 {
+    color: var(--black);
+    margin-top: 0;
+  }
+  .bright-item {
+    display: flex;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--warm-light);
+  }
+  .bright-item:last-child { border-bottom: none; }
+  .bright-dot {
+    width: 6px; height: 6px;
+    background: var(--warm);
+    border-radius: 50%;
+    margin-top: 10px;
+    flex-shrink: 0;
+  }
+
+  /* 统计行 */
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--gray-100);
+  }
+  .stat-row:last-child { border-bottom: none; }
+
+  /* 响应式 */
+  @media (max-width: 768px) {
+    .container { padding: 0 24px; }
+    h1 { font-size: 1.8rem; margin-top: 48px; }
+    h2 { margin-top: 48px; }
+    .overview-grid { grid-template-columns: repeat(2, 1fr); }
+    .dark-section { padding: 48px 0; }
+    .dark-section .verdict { font-size: 2rem; }
+  }
+
+  /* 进度条 */
+  .progress-bar {
+    height: 4px;
+    background: var(--gray-100);
+    margin: 8px 0;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+  .progress-fill.red { background: var(--red); }
+  .progress-fill.orange { background: var(--orange); }
+  .progress-fill.green { background: var(--green); }
+
+  .file-row { font-family: monospace; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+
+<div class="top-line"></div>
+
+<nav>
+  <div class="container">
+    <span class="brand">SWE Technical Review</span>
+    <span class="meta">2026-04-06 &middot; PPT SHOW &middot; V2-UPGRADE</span>
+  </div>
+</nav>
+
+<div class="container">
+
+  <h1>
+    PPT Show 技术评审报告
+    <span class="subtitle">演讲/教学辅助系统 &mdash; 全面技术质量评审</span>
+  </h1>
+
+  <!-- ========== 01 总览 ========== -->
+  <div class="section-num">01 / OVERVIEW</div>
+  <div class="section-tag">总览数据</div>
+
+  <div class="overview-grid">
+    <div class="overview-card fail">
+      <div class="label">门控决策</div>
+      <div class="value">FAIL</div>
+      <div class="detail">Design Impact</div>
+    </div>
+    <div class="overview-card warn">
+      <div class="label">源文件数</div>
+      <div class="value">17</div>
+      <div class="detail">Python 9 / HTML 5 / JS 1 / BAT 2</div>
+    </div>
+    <div class="overview-card fail">
+      <div class="label">超限文件</div>
+      <div class="value">4</div>
+      <div class="detail">超过 500 有效行硬限制</div>
+    </div>
+    <div class="overview-card fail">
+      <div class="label">测试文件</div>
+      <div class="value">0</div>
+      <div class="detail">无项目级自动化测试</div>
+    </div>
+    <div class="overview-card fail">
+      <div class="label">评分卡均分</div>
+      <div class="value">4.75</div>
+      <div class="detail">通过线: 全项 &ge; 9.0</div>
+    </div>
+    <div class="overview-card fail">
+      <div class="label">结构检查</div>
+      <div class="value">7/22</div>
+      <div class="detail">通过率 31.8%</div>
+    </div>
+  </div>
+
+  <!-- ========== 02 文件大小审计 ========== -->
+  <div class="section-num">02 / FILE AUDIT</div>
+  <div class="section-tag">源文件大小审计</div>
+  <h2>文件大小审计</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>文件</th>
+        <th>有效行数</th>
+        <th>硬限制 (&le;500)</th>
+        <th>关注点分离</th>
+        <th>文件放置</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="file-row">llm_server.py</td>
+        <td><strong>1293</strong></td>
+        <td><span class="badge badge-fail">FAIL &times;2.6</span></td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td><span class="badge badge-warn">WARN</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">test_full.html</td>
+        <td><strong>4819</strong></td>
+        <td><span class="badge badge-fail">FAIL &times;9.6</span></td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">danmaku_simulator.html</td>
+        <td><strong>793</strong></td>
+        <td><span class="badge badge-fail">FAIL &times;1.6</span></td>
+        <td><span class="badge badge-warn">WARN</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">teleprompter.html</td>
+        <td><strong>684</strong></td>
+        <td><span class="badge badge-fail">FAIL &times;1.4</span></td>
+        <td><span class="badge badge-warn">WARN</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">memory_lab/engine.py</td>
+        <td>458</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">memory_lab/persona_loader.py</td>
+        <td>367</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">memory_lab/server.py</td>
+        <td>312</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">tts_server.py</td>
+        <td>224</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">asr_server.py</td>
+        <td>222</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">bilibili_danmaku.py</td>
+        <td>193</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">book_parser.py</td>
+        <td>189</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">memory_lab/memory_store.py</td>
+        <td>220</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+      <tr>
+        <td class="file-row">memory_lab/llm_client.py</td>
+        <td>153</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-pass">PASS</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p style="color: var(--red); font-weight: 500;">
+    4 个文件超过 500 行硬限制。llm_server.py 达到 1293 行（2.6 倍超限），test_full.html 达到 4819 行（9.6 倍超限）。
+  </p>
+
+  <!-- ========== 03 结构完整性检查 ========== -->
+  <div class="section-num">03 / STRUCTURAL INTEGRITY</div>
+  <div class="section-tag">22 项结构完整性检查</div>
+  <h2>结构完整性检查</h2>
+
+  <div style="margin-bottom: 24px;">
+    <div class="stat-row">
+      <span>通过项</span>
+      <span style="color: var(--green); font-weight: 600;">7 / 22</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill red" style="width: 31.8%;"></div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>检查项</th>
+        <th>结果</th>
+        <th>证据说明</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>数据流 Spine 清单清晰度</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>主 Spine（前端 &rarr; LLM API &rarr; AI 服务）可隐式追踪，但从未显式命名。次 Spine（弹幕 &rarr; 聚类 &rarr; 话题决策 &rarr; 提纲生成）、返回 Spine（SSE 命令流 &rarr; 前端）和有界本地 Spine（PlaybackEngine 状态机在前端内部）均未在设计文档或代码注释中命名。所有 Spine 节点混杂在 llm_server.py 一个文件中，难以追踪。</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>所有权边界保持</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>llm_server.py 同时拥有：LLM 调用、ComfyUI 图片生成、远控 SSE、弹幕缓冲、话题聚类决策层、书籍导入、TTS 代理、敏感词过滤、提词器状态、B站弹幕直连。至少 10 个不同关注点没有所有权边界。</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>离线关注点清晰度</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>敏感词过滤（SENSITIVE_PATTERNS）、ComfyUI 工作流 JSON 构建、提词器状态管理（_teleprompter dict）都是应当独立的离线关注点，却嵌入在主文件中。</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>现有能力/子系统复用</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td>bilibili_danmaku.py 被正确复用（llm_server.py 动态 import）。book_parser.py 被正确复用。tts_server.py 通过 HTTP 代理复用。asr_server.py 独立运行。</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>可复用自有结构检查</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>LLM 调用逻辑（llm_call + _llm_call_cloud + _llm_call_local）在 llm_server.py 内部定义，但 memory_lab/llm_client.py 有独立的 LLMClient。两处实现功能重叠但互不复用。SSE 广播模式在 llm_server.py 和 memory_lab/server.py 中分别实现。</td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td>共享结构紧凑性</td>
+        <td><span class="badge badge-warn">WARN</span></td>
+        <td>弹幕消息结构在 bilibili_danmaku.py 的 DanmakuHandler 和 llm_server.py 的 _danmaku_direct_callback 中重复定义（platform, roomId, user, text, ts）。无共享的消息数据模型。</td>
+      </tr>
+      <tr>
+        <td>7</td>
+        <td>重复协调所有权</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>LLM JSON 解析模式（re.search + json.loads）在 golden_quote、gen_topology、expand_topic、_do_cluster、api_book_generate 中重复出现 5+ 次，无统一所有者。</td>
+      </tr>
+      <tr>
+        <td>8</td>
+        <td>空间接层检查</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td>/speak 端点仅透传到 TTS 服务，属于合理的代理模式（GPU 协调需求）。无其他空间接层。</td>
+      </tr>
+      <tr>
+        <td>9</td>
+        <td>关注点分离与文件职责</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>llm_server.py 承载 10+ 不同关注点（详见 #2）。test_full.html 在单个 HTML 文件中包含完整的前端应用（HTML + CSS + JavaScript + 状态管理 + PlaybackEngine + UI 组件 + 事件处理 + TTS 集成 + SSE 通信）。</td>
+      </tr>
+      <tr>
+        <td>10</td>
+        <td>所有权驱动依赖检查</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>llm_server.py 第 70 行和第 1362 行有散落的 import（import subprocess, import os, import tempfile），表明功能是逐步添加而非设计。依赖方向不清晰。</td>
+      </tr>
+      <tr>
+        <td>11</td>
+        <td>权威边界规则检查</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>test_full.html（前端）同时依赖 llm_server.py 的 /generate API 和内部状态模型（_session、_teleprompter 的字段名直接映射到前端逻辑）。前端绕过了 /api/status 权威边界，直接假设了后端内部状态结构。</td>
+      </tr>
+      <tr>
+        <td>12</td>
+        <td>文件放置检查</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>所有 Python 后端文件和 HTML 前端文件平铺在项目根目录。无 backend/、frontend/、services/ 目录组织。debug_llm*.txt、temp_audio.wav 等临时文件也在根目录。memory_lab 是唯一有合理目录结构的子系统。</td>
+      </tr>
+      <tr>
+        <td>13</td>
+        <td>扁平与过度拆分判断</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>项目根目录过度扁平：17 个文件平铺。llm_server.py 内部过度合并：10+ 关注点合为一体。需要适度拆分为 2-3 层目录结构。</td>
+      </tr>
+      <tr>
+        <td>14</td>
+        <td>接口/API 边界清晰度</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td>REST API 路由设计清晰：/generate、/api/commands、/api/bilibili/*、/api/book/* 等路径命名语义明确，每个端点有单一职责。SSE 命令流设计合理。</td>
+      </tr>
+      <tr>
+        <td>15</td>
+        <td>命名质量</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td>函数名和变量名总体清晰：_generate_cloud、_danmaku_direct_callback、_auto_cluster_check 等名称准确反映功能。TONE_PROMPTS、LEVEL_DESC 等常量命名得当。个别不足：_session 过于模糊。</td>
+      </tr>
+      <tr>
+        <td>16</td>
+        <td>代码重复/重复结构</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>（1）LLM JSON 解析（re.search + json.loads）重复 5+ 次。（2）SSE 流式响应构建模式重复 4 次。（3）弹幕消息结构重复定义。（4）LLM 提供者切换逻辑在 /generate 和 /gen_chat_insight 中重复。</td>
+      </tr>
+      <tr>
+        <td>17</td>
+        <td>补丁叠补丁复杂度</td>
+        <td><span class="badge badge-warn">WARN</span></td>
+        <td>llm_server.py 明显是逐步叠加功能形成的：第 70 行散落的 import subprocess，第 1362 行散落的 import os, tempfile。教师模式、聊天模式、书籍导入作为增量补丁叠加在演讲模式之上。</td>
+      </tr>
+      <tr>
+        <td>18</td>
+        <td>死代码/过时代码清理</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>（1）debug_llm.txt（0字节空文件）、debug_llm2/3/4.txt。（2）temp_audio.wav、temp_audio.webm 测试产物留在仓库。（3）test_meme_output.png、test_meme_result.png（636KB 重复图片）。（4）asr_test.html 是旧版测试页，功能已被 test_full.html 覆盖。</td>
+      </tr>
+      <tr>
+        <td>19</td>
+        <td>测试质量</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>项目零自动化测试。test_gen_image.py 是手动测试脚本（需要 ComfyUI 运行），不是可自动化的单元测试。无 pytest 配置、无测试目录、无 CI。</td>
+      </tr>
+      <tr>
+        <td>20</td>
+        <td>测试可维护性</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>无测试可评估。</td>
+      </tr>
+      <tr>
+        <td>21</td>
+        <td>验证证据充分性</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
+        <td>所有功能（LLM 生成、ASR 转写、TTS 合成、弹幕聚类、书籍解析、远控 SSE、提词器同步）均无自动化验证。仅依赖手动浏览器测试。</td>
+      </tr>
+      <tr>
+        <td>22</td>
+        <td>禁止向后兼容 + 禁止遗留保留</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td>asr_server.py 的 /transcribe（webm 接口）注释标注为"旧接口，向后兼容"，但在当前系统中 test_full.html 仍在使用 /transcribe_wav 新接口，旧接口是合理的降级路径而非遗留保留。DEFAULT_PROVIDER = "cloud" 作为默认值是当前正确的状态。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ========== 04 评分卡 ========== -->
+  <div class="section-num">04 / SCORECARD</div>
+  <div class="section-tag">10 项优先级评分卡</div>
+  <h2>优先级评分卡</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>优先级</th>
+        <th>类别</th>
+        <th>评分</th>
+        <th>理由</th>
+        <th>弱点/拖累</th>
+        <th>改进建议</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>数据流 Spine 清单与清晰度</td>
+        <td><span class="score score-fail">5.0</span></td>
+        <td>系统存在清晰的隐式 Spine（前端 &rarr; API &rarr; LLM/ASR/TTS &rarr; AI 服务），但从未显式命名。弹幕 &rarr; 聚类 &rarr; 决策 &rarr; 提纲生成的次 Spine 可追踪但混杂在一个文件中。PlaybackEngine 有界本地 Spine 仅存在于前端 HTML 内部。</td>
+        <td>所有 Spine 节点混在 llm_server.py 1293 行中，追踪困难。</td>
+        <td>拆分 llm_server.py，每个 Spine 的所有者有独立文件。显式文档化 Spine 清单。</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>所有权清晰度与边界封装</td>
+        <td><span class="score score-fail">3.0</span></td>
+        <td>llm_server.py 是一个 1293 行的"上帝对象"，混合了 LLM 调用、ComfyUI 图片、远控 SSE、弹幕、决策层、书籍导入、TTS 代理、敏感词、提词器、B站直连共 10+ 关注点。无所有权边界。外围服务（asr_server.py、tts_server.py、bilibili_danmaku.py）拆分合理。</td>
+        <td>核心服务文件完全没有所有权边界，是项目最大的结构问题。</td>
+        <td>将 llm_server.py 按关注点拆分为 5-7 个独立模块：llm_core.py、remote_control.py、danmaku_engine.py、topic_decision.py、book_service.py、teleprompter.py、comfyui_client.py。</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>API / 接口 / 查询 / 命令清晰度</td>
+        <td><span class="score score-warn">6.5</span></td>
+        <td>REST API 路由设计清晰，路径命名语义明确。SSE 命令流 /api/commands 设计合理。每个端点有单一主题。但 /generate 端点通过 system_mode + tone 参数在 speech/teacher/chat 三种完全不同的模式之间切换，实质是一个模糊边界。</td>
+        <td>/generate 端点是一个"猜测主题"的模糊边界。tone 参数混合了演讲风格和教师子类型。</td>
+        <td>将 /generate 拆分为 /generate/speech、/generate/teacher、/generate/chat 三个显式端点。</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>关注点分离与文件放置</td>
+        <td><span class="score score-fail">2.5</span></td>
+        <td>项目根目录 17 个文件平铺，无目录组织。llm_server.py 混合 10+ 关注点。test_full.html 是 4819 行的单体前端。debug 文件、临时音频、测试图片散落在根目录。memory_lab 子系统是唯一有合理结构的部分。</td>
+        <td>无目录层级。前后端无分离。临时文件混入源码。这是文件放置的全面失败。</td>
+        <td>创建 backend/services/、frontend/、tests/ 目录。将临时文件和测试产物加入 .gitignore。</td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>共享结构/数据模型紧凑性与可复用结构</td>
+        <td><span class="score score-fail">4.5</span></td>
+        <td>LLM 调用逻辑在 llm_server.py 和 memory_lab/llm_client.py 中重复实现。SSE 广播模式在两处重复。弹幕消息结构重复定义。LLM JSON 解析模式（re.search + json.loads）重复 5+ 次未提取。memory_lab/contracts.py 是好的数据模型实践但仅限于该子系统。</td>
+        <td>重复的 LLM 调用模式和 JSON 解析模式是最大的复用缺口。</td>
+        <td>提取 llm_client.py（统一 LLM 调用）、sse_broadcast.py（SSE 广播）、llm_json_parser.py（JSON 提取）为共享模块。</td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td>命名质量与局部可读性</td>
+        <td><span class="score score-warn">7.0</span></td>
+        <td>函数命名总体清晰：_generate_cloud、_danmaku_direct_callback、_auto_cluster_check。常量命名得当：TONE_PROMPTS、LEVEL_DESC、SENSITIVE_PATTERNS。API 路由命名语义明确。memory_lab 的类名和模块名出色。</td>
+        <td>_session 过于模糊（应为 _playback_session 或 _remote_session）。_SYS_BASE 不够描述性。一些以下划线开头的模块级变量过多（_cmd_queues、_danmaku_buffer 等 10+ 个），表明这些应当是独立类的属性。</td>
+        <td>将全局可变状态封装到类中（如 SessionManager、DanmakuBuffer）。将 _session 重命名为更精确的名称。</td>
+      </tr>
+      <tr>
+        <td>7</td>
+        <td>验证强度</td>
+        <td><span class="score score-fail">1.5</span></td>
+        <td>项目完全没有自动化测试。test_gen_image.py 是手动 ComfyUI 测试脚本。无 pytest、无测试目录、无 CI 配置。17 个源文件、1529 行核心后端代码没有任何测试覆盖。</td>
+        <td>零测试是最严重的验证缺口。所有功能仅依赖手动浏览器验证。</td>
+        <td>为核心 API 端点添加 pytest 集成测试。为 book_parser.py 添加单元测试。为 LLM 调用层添加 mock 测试。</td>
+      </tr>
+      <tr>
+        <td>8</td>
+        <td>边界情况下的运行时正确性</td>
+        <td><span class="score score-fail">5.5</span></td>
+        <td>线程安全存在隐患：_session dict 的多字段更新非原子操作（L925-932）。_book_cache 无锁保护。_topic_candidates 在 _do_cluster 中操作时可能与 api_topics_decide 冲突。弹幕缓冲的锁使用合理。ASR 服务的 temp_audio_direct.wav 在并发请求时会文件名冲突。</td>
+        <td>全局可变状态 + 多线程 Flask = 潜在的竞态条件。</td>
+        <td>用锁保护所有全局可变状态，或封装为线程安全的类。ASR 使用唯一临时文件名（tempfile）。</td>
+      </tr>
+      <tr>
+        <td>9</td>
+        <td>禁止向后兼容 / 禁止遗留保留</td>
+        <td><span class="score score-warn">7.5</span></td>
+        <td>asr_server.py 的 /transcribe（webm）接口注释为"向后兼容"，但当前 test_full.html 使用 /transcribe_wav 新接口，旧接口是合理的降级路径。DEFAULT_PROVIDER 从 "local" 演变为 "cloud" 是正常迭代。无明显的双路径行为或遗留保留。</td>
+        <td>/transcribe 接口可考虑标记弃用时间线。img.json 和 flux2_klein_4b.json 可能是早期工作流模板，与当前内联工作流 JSON 重复。</td>
+        <td>评估 img.json / flux2_klein_4b.json 是否仍需要，如不需要则移除。</td>
+      </tr>
+      <tr>
+        <td>10</td>
+        <td>清理完整性</td>
+        <td><span class="score score-fail">4.5</span></td>
+        <td>根目录存在大量应被清理的文件：debug_llm.txt（空文件）、debug_llm2/3/4.txt、temp_audio.wav（224KB）、temp_audio.webm（114KB）、test_meme_output.png（636KB）、test_meme_result.png（636KB 重复）、test_output.txt、test_tts_chinese.wav、test_tts_output.wav。共 ~1.8MB 测试/调试产物。</td>
+        <td>临时文件、调试文件、测试产物未加入 .gitignore 并留在仓库中。</td>
+        <td>清理所有临时/调试/测试产物文件。更新 .gitignore 覆盖 *.wav、*.webm、debug_*.txt、test_*_output.*。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="text-align: center; margin: 32px 0;">
+    <span style="font-size: 0.78rem; letter-spacing: 0.15em; color: var(--gray-500);">TOTAL SCORE</span><br>
+    <span class="score score-fail" style="font-size: 3rem;">47.5 / 100</span>
+    <div style="font-size: 0.85rem; color: var(--gray-500); margin-top: 8px;">
+      平均 4.75 / 10（通过线：全项 &ge; 9.0）
+    </div>
+  </div>
+
+  <!-- ========== 05 具体发现 ========== -->
+  <div class="section-num">05 / FINDINGS</div>
+  <div class="section-tag">具体发现列表</div>
+  <h2>具体发现</h2>
+
+  <!-- Blockers -->
+  <h3>Blocker（阻断项）</h3>
+
+  <div class="finding">
+    <div class="finding-id">CR-001</div>
+    <div class="finding-title">llm_server.py 上帝文件：1293 有效行，10+ 关注点混合</div>
+    <div class="finding-body">
+      该文件同时拥有：(1) LLM 调用层（local + cloud），(2) 内容生成 API（/generate, /summarize, /golden_quote），(3) ComfyUI 图片生成与状态轮询，(4) 聊天洞察 API，(5) 远控 SSE 命令系统，(6) 会话状态管理，(7) 弹幕缓冲与推送，(8) 话题聚类决策层，(9) B站弹幕直连管理，(10) 书籍导入与教学内容生成，(11) TTS 代理，(12) 敏感词过滤，(13) 提词器状态同步，(14) 知识拓扑图生成。这是一个经典的"上帝对象"反模式。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-blocker">Blocker</span>
+      <span class="badge">File: llm_server.py</span>
+      <span class="badge">Type: Ownership / SoC / FileSize</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-002</div>
+    <div class="finding-title">test_full.html 单体前端：4819 有效行</div>
+    <div class="finding-body">
+      整个前端应用（包括 HTML 结构、CSS 样式、JavaScript 逻辑、PlaybackEngine 状态机、SSE 通信、TTS 集成、所有 UI 交互、三种系统模式的完整逻辑）全部在一个 HTML 文件中。这使得修改任何功能都必须阅读整个 5000+ 行文件，极大增加了维护成本和引入 bug 的风险。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-blocker">Blocker</span>
+      <span class="badge">File: test_full.html</span>
+      <span class="badge">Type: SoC / FileSize</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-003</div>
+    <div class="finding-title">零自动化测试覆盖</div>
+    <div class="finding-body">
+      项目包含 1529 行核心后端 Python 代码和近 7000 行前端代码，但没有任何自动化测试。test_gen_image.py 是手动脚本（需要 ComfyUI 运行）。关键业务逻辑（LLM 调用、弹幕聚类、书籍解析、提词器同步、SSE 命令流）完全依赖手动验证。这意味着任何重构都无法确保不引入回归。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-blocker">Blocker</span>
+      <span class="badge">Type: ValidationGap</span>
+    </div>
+  </div>
+
+  <!-- Major -->
+  <h3>Major（重要项）</h3>
+
+  <div class="finding">
+    <div class="finding-id">CR-004</div>
+    <div class="finding-title">全局可变状态 + 多线程 = 竞态风险</div>
+    <div class="finding-body">
+      llm_server.py 在模块级别定义了 10+ 个全局可变状态（_session, _teleprompter, _danmaku_buffer, _topic_candidates, _book_cache, _bili_service 等）。部分有锁保护（_danmaku_lock, _topic_lock），部分没有（_session, _book_cache）。Flask 的 threaded=True 模式下，并发请求可能导致 _session 字典的非原子更新。asr_server.py 的 temp_audio_direct.wav 在并发请求时会文件名冲突。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-major">Major</span>
+      <span class="badge">File: llm_server.py:843-870, asr_server.py:169</span>
+      <span class="badge">Type: Ownership / Dependency</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-005</div>
+    <div class="finding-title">LLM JSON 解析模式重复 5+ 次未提取</div>
+    <div class="finding-body">
+      re.search(r'\{.*\}', text, re.DOTALL) + json.loads(match.group()) 这个模式在以下位置重复出现：golden_quote (L350-353), gen_topology (L635-638), expand_topic (L743-746), _do_cluster (L1175-1178), api_book_generate (L1481-1483)。每次都有相同的错误处理逻辑。应提取为 parse_llm_json() 工具函数。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-major">Major</span>
+      <span class="badge">File: llm_server.py</span>
+      <span class="badge">Type: Duplication</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-006</div>
+    <div class="finding-title">LLM 调用层在两处独立实现</div>
+    <div class="finding-body">
+      llm_server.py 的 llm_call() + _llm_call_local() + _llm_call_cloud() 与 memory_lab/llm_client.py 的 LLMClient 类功能高度重叠。两者都支持 local/cloud 切换，都调用 claude CLI，但互不复用。这是经典的重复结构问题。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-major">Major</span>
+      <span class="badge">File: llm_server.py:28-69, memory_lab/llm_client.py</span>
+      <span class="badge">Type: Duplication / SharedStructure</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-007</div>
+    <div class="finding-title">项目根目录充斥临时文件和测试产物</div>
+    <div class="finding-body">
+      根目录包含：debug_llm.txt (空文件), debug_llm2.txt, debug_llm3.txt, debug_llm4.txt, temp_audio.wav (224KB), temp_audio.webm (114KB), test_meme_output.png (636KB), test_meme_result.png (636KB), test_output.txt, test_tts_chinese.wav (115KB), test_tts_output.wav (73KB)。共约 1.8MB 非源码产物被提交到 Git 仓库。.gitignore 仅包含 3 行。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-major">Major</span>
+      <span class="badge">Type: Cleanup</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-008</div>
+    <div class="finding-title">散落的 import 语句暴露增量堆积</div>
+    <div class="finding-body">
+      llm_server.py 第 70 行有 import subprocess, import io（在函数定义之间），第 1362 行有 import os, import tempfile（在路由定义之间）。这些散落的 import 表明文件是通过逐步追加功能而非有计划的设计演变而来。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-major">Major</span>
+      <span class="badge">File: llm_server.py:70,1362</span>
+      <span class="badge">Type: Complexity / Placement</span>
+    </div>
+  </div>
+
+  <!-- Minor -->
+  <h3>Minor（次要项）</h3>
+
+  <div class="finding">
+    <div class="finding-id">CR-009</div>
+    <div class="finding-title">/generate 端点是模糊边界</div>
+    <div class="finding-body">
+      单个 /generate 端点通过 system_mode + tone 参数在 speech/teacher/chat 三种完全不同的模式之间切换。调用者必须"知道" tone 参数的合法值取决于 system_mode（如 teach_example 只在 teacher 模式下有效），这是一个隐式的混合主题接口。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-minor">Minor</span>
+      <span class="badge">File: llm_server.py:115-181</span>
+      <span class="badge">Type: InterfaceBoundary</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-010</div>
+    <div class="finding-title">ComfyUI 工作流 JSON 硬编码在路由函数中</div>
+    <div class="finding-body">
+      gen_image() 函数内嵌了约 90 行 ComfyUI 工作流 JSON 定义（L372-462）。同时根目录存在 img.json 和 flux2_klein_4b.json 两个工作流文件。内联版本与外部文件之间的关系不明确。工作流定义应独立于 API 路由。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-minor">Minor</span>
+      <span class="badge">File: llm_server.py:372-462</span>
+      <span class="badge">Type: SoC</span>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="finding-id">CR-011</div>
+    <div class="finding-title">SSE 广播模式在两处独立实现</div>
+    <div class="finding-body">
+      llm_server.py 的 _push_cmd() + _cmd_queues + api_commands() 与 memory_lab/server.py 的 broadcast_sse() + sse_queues + sse() 是相同模式的两次独立实现。可提取为共享的 SSE 广播工具。
+    </div>
+    <div class="finding-meta">
+      <span class="badge badge-minor">Minor</span>
+      <span class="badge">File: llm_server.py:873-918, memory_lab/server.py:24-35</span>
+      <span class="badge">Type: Duplication</span>
+    </div>
+  </div>
+
+  <!-- ========== 06 亮点 ========== -->
+  <div class="section-num">06 / HIGHLIGHTS</div>
+  <div class="section-tag">值得保持的优秀设计</div>
+
+  <div class="bright-section">
+    <h3>亮点</h3>
+
+    <div class="bright-item">
+      <div class="bright-dot"></div>
+      <div>
+        <strong>memory_lab 子系统的架构质量出色</strong> &mdash;
+        contracts.py 定义清晰的数据模型，engine.py 拥有对话编排，server.py 处理 HTTP 层，agents/ 目录独立存放 Agent 实现。这是整个项目中唯一展示了良好关注点分离的部分。如果 llm_server.py 也采用类似结构，项目质量将显著提升。
+      </div>
+    </div>
+
+    <div class="bright-item">
+      <div class="bright-dot"></div>
+      <div>
+        <strong>外围服务拆分合理</strong> &mdash;
+        asr_server.py（ASR 语音识别）、tts_server.py（TTS 语音合成）、bilibili_danmaku.py（B站弹幕）各自独立，职责单一，行数控制在 200-270 行。这些文件展示了正确的服务粒度。
+      </div>
+    </div>
+
+    <div class="bright-item">
+      <div class="bright-dot"></div>
+      <div>
+        <strong>book_parser.py 设计精良</strong> &mdash;
+        解析器注册模式（parsers dict）简洁优雅。章节分割逻辑（正则匹配 + 均匀分块降级）考虑周全。支持 6 种文件格式，代码仅 189 行。MOBI 格式的 try-import 降级处理是好的实践。
+      </div>
+    </div>
+
+    <div class="bright-item">
+      <div class="bright-dot"></div>
+      <div>
+        <strong>LLM Provider 切换设计</strong> &mdash;
+        llm_call() 通过 provider 参数在 local（Ollama）和 cloud（Claude CLI）之间切换，是一个好的策略模式应用。TTS 服务的 Qwen &rarr; edge-tts 降级链也是好的弹性设计。
+      </div>
+    </div>
+
+    <div class="bright-item">
+      <div class="bright-dot"></div>
+      <div>
+        <strong>SSE 命令流架构</strong> &mdash;
+        /api/commands 端点的 SSE 推送设计，配合心跳保活、多客户端订阅、死连接清理，是一个可靠的实时通信实现。
+      </div>
+    </div>
+
+    <div class="bright-item">
+      <div class="bright-dot"></div>
+      <div>
+        <strong>GPU 协调策略</strong> &mdash;
+        TTS 服务在生成前检查 ComfyUI 队列状态（_comfyui_busy / _wait_comfyui），避免 GPU 显存冲突。这是对硬件资源约束的良好工程考量。
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ========== 07 暗色总结区 ========== -->
+<div class="dark-section">
+  <div class="container">
+    <div class="section-num" style="color: var(--warm);">07 / VERDICT</div>
+    <div class="section-tag">门控决策</div>
+
+    <div class="verdict">FAIL &mdash; Design Impact</div>
+
+    <p>
+      PPT Show 项目展示了丰富的功能和创意的产品思路，但核心代码质量存在严重的结构性问题。
+      <span class="highlight">llm_server.py 的 1293 行上帝文件</span>是所有问题的根源 &mdash;
+      它混合了 10+ 个本应独立的关注点，没有所有权边界，导致 Spine 不可追踪、关注点无分离、依赖方向混乱。
+      <span class="highlight">零自动化测试</span>意味着任何重构都无法安全进行。
+    </p>
+
+    <blockquote>
+      "外围服务（ASR、TTS、弹幕、书籍解析）的设计质量远优于核心服务。如果将 llm_server.py 拆分到与外围服务相同的质量标准，项目将从 Fail 跨越到接近 Pass。"
+    </blockquote>
+
+    <h3 style="color: var(--white); margin-top: 48px;">修复路径（建议优先级）</h3>
+
+    <div class="path-item">
+      <span class="path-num">01</span>
+      <div>
+        <strong style="color: var(--white);">拆分 llm_server.py</strong>
+        <span style="color: rgba(255,255,255,0.5);">&mdash; 按关注点拆分为 5-7 个模块，建立 Flask Blueprint 架构。每个模块 &le; 300 行。</span>
+      </div>
+    </div>
+
+    <div class="path-item">
+      <span class="path-num">02</span>
+      <div>
+        <strong style="color: var(--white);">提取共享模块</strong>
+        <span style="color: rgba(255,255,255,0.5);">&mdash; 统一 LLM 调用层（llm_client.py）、SSE 广播工具、LLM JSON 解析工具。消除跨文件重复。</span>
+      </div>
+    </div>
+
+    <div class="path-item">
+      <span class="path-num">03</span>
+      <div>
+        <strong style="color: var(--white);">建立测试基础</strong>
+        <span style="color: rgba(255,255,255,0.5);">&mdash; 至少为 book_parser.py 和 API 核心端点添加 pytest 测试。配置 CI。</span>
+      </div>
+    </div>
+
+    <div class="path-item">
+      <span class="path-num">04</span>
+      <div>
+        <strong style="color: var(--white);">清理项目结构</strong>
+        <span style="color: rgba(255,255,255,0.5);">&mdash; 创建 backend/、frontend/ 目录。更新 .gitignore。移除临时/调试文件。</span>
+      </div>
+    </div>
+
+    <div class="path-item">
+      <span class="path-num">05</span>
+      <div>
+        <strong style="color: var(--white);">封装全局状态</strong>
+        <span style="color: rgba(255,255,255,0.5);">&mdash; 将 _session、_teleprompter、_danmaku_buffer 等全局状态封装为线程安全的类。</span>
+      </div>
+    </div>
+
+    <div class="path-item">
+      <span class="path-num">06</span>
+      <div>
+        <strong style="color: var(--white);">前端模块化（长期）</strong>
+        <span style="color: rgba(255,255,255,0.5);">&mdash; 将 test_full.html 逐步拆分为独立的 HTML + CSS + JS 文件，或迁移到轻量前端框架。</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container" style="padding: 48px; text-align: center; color: var(--gray-500); font-size: 0.78rem; letter-spacing: 0.15em;">
+  SWE TECHNICAL REVIEW &middot; GENERATED 2026-04-06 &middot; PPT SHOW V2-UPGRADE
+</div>
+
+</body>
+</html>
