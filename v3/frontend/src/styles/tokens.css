@@ -1,0 +1,29 @@
+/* ===== 设计令牌 — 建筑极简唯美色彩体系 ===== */
+
+/* 字体导入 */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+/* CSS 变量 */
+:root {
+  --black: #1a1a1a;
+  --dark: #2d2d2d;
+  --gray-700: #555;
+  --gray-500: #888;
+  --gray-300: #bbb;
+  --gray-100: #e8e8e8;
+  --white: #fafafa;
+  --warm: #c8a882;
+  --warm-light: #e8d5c0;
+  --warm-bg: #f5f0eb;
+}
+
+/* ===== 全局 Reset ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===== Body 基础样式 ===== */
+html, body { overflow: hidden; height: 100%; margin: 0; }
+body {
+  font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--black);
+  color: var(--dark);
+}

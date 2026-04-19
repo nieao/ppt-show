@@ -1,0 +1,102 @@
+[
+  {
+    "id": "SP_CN_001",
+    "title": "区块链入门",
+    "transcript": "今天我们聊聊区块链。区块链本质上是一个去中心化的分布式账本，它通过密码学保证数据不可篡改。",
+    "expected_keywords": ["去中心化", "分布式", "密码学"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_002",
+    "title": "机器学习基础",
+    "transcript": "机器学习是一种让计算机从数据中学习规律的方法。我们常用的算法包括决策树、随机森林、神经网络等。",
+    "expected_keywords": ["决策树", "神经网络", "数据"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_003",
+    "title": "气候变化",
+    "transcript": "全球变暖是当前人类面临的最严峻的挑战之一。碳排放、极端天气、冰川融化都是它的表现。",
+    "expected_keywords": ["碳排放", "极端天气", "冰川"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_004",
+    "title": "量子计算简介",
+    "transcript": "量子计算利用量子比特的叠加和纠缠特性，能够在特定问题上实现指数级的加速。",
+    "expected_keywords": ["量子比特", "叠加", "纠缠"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_005",
+    "title": "创业第一课",
+    "transcript": "创业不是靠激情就能成功的，它需要市场洞察、产品思维、资金规划和团队管理。",
+    "expected_keywords": ["市场", "产品", "团队"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_006",
+    "title": "心理健康",
+    "transcript": "焦虑和抑郁已经成为现代人的普遍问题。保持运动、规律作息、社交支持是基础的自我照顾。",
+    "expected_keywords": ["焦虑", "运动", "作息"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_007",
+    "title": "未来十年",
+    "transcript": "AI 大模型、脑机接口、核聚变能源将是未来十年最值得关注的三大技术方向。",
+    "expected_keywords": ["AI", "脑机接口", "核聚变"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_008",
+    "title": "中国历史",
+    "transcript": "春秋战国是中国思想最活跃的时代，诸子百家争鸣，奠定了中华文明的底色。",
+    "expected_keywords": ["春秋战国", "诸子百家"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_009",
+    "title": "时间管理",
+    "transcript": "番茄工作法、GTD、时间块、优先级矩阵，每一种方法都有适合的场景和人群。",
+    "expected_keywords": ["番茄工作法", "GTD", "优先级"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_CN_010",
+    "title": "健康饮食",
+    "transcript": "地中海饮食、低碳水、间歇性断食，科学饮食的核心是减少加工食品和糖摄入。",
+    "expected_keywords": ["地中海", "低碳水", "加工食品"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "zh",
+    "mode": "speech"
+  }
+]

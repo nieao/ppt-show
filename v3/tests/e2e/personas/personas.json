@@ -1,0 +1,181 @@
+[
+  {
+    "id": "P01",
+    "name": "小白老师",
+    "description": "中学教师，不懂技术，只会双击 BAT 文件",
+    "behaviors": [
+      "只用中文",
+      "走默认教师模式",
+      "一次只说一句话",
+      "每次点击间隔 2-5 秒"
+    ],
+    "corpus_filter": {"language": "zh", "mode": "speech"},
+    "max_interactions": 5,
+    "expected_min_score": 8.0,
+    "checks": [
+      "默认引擎是否能自动路由到 edge（避免 VibeVoice 中文质量问题）",
+      "所有请求返回 200",
+      "响应头 X-TTS-Engine 正确"
+    ]
+  },
+  {
+    "id": "P02",
+    "name": "极客讲者",
+    "description": "工程师，中英混合，频繁切换 engine 和 voice",
+    "behaviors": [
+      "中英混合",
+      "明确指定 engine=vibevoice 跑英文",
+      "换 voice (alice/carter/grace)",
+      "换 speed (0.8/1.0/1.5)"
+    ],
+    "corpus_filter": {"language": ["en", "mixed"]},
+    "max_interactions": 8,
+    "expected_min_score": 8.5,
+    "checks": [
+      "engine 强制指定生效",
+      "voice 切换生效",
+      "speed 参数生效"
+    ]
+  },
+  {
+    "id": "P03",
+    "name": "好奇学生",
+    "description": "随便试，随机顺序触发所有 API",
+    "behaviors": [
+      "随机选语料",
+      "随机 engine (包含 auto)",
+      "偶尔空字符串或超长输入"
+    ],
+    "corpus_filter": {},
+    "max_interactions": 10,
+    "expected_min_score": 7.0,
+    "checks": [
+      "系统对随机输入稳定",
+      "空输入返回 400",
+      "超长输入自动截断"
+    ]
+  },
+  {
+    "id": "P04",
+    "name": "急性子",
+    "description": "发了就要回，不等上一个完成就发下一个",
+    "behaviors": [
+      "并发请求 (5 个同时发)",
+      "不等响应"
+    ],
+    "corpus_filter": {"language": "zh"},
+    "max_interactions": 5,
+    "concurrent": true,
+    "expected_min_score": 7.5,
+    "checks": [
+      "并发下不 crash",
+      "每个请求都有响应",
+      "响应时间不显著劣化"
+    ]
+  },
+  {
+    "id": "P05",
+    "name": "强迫症",
+    "description": "挨个把 10 个语料跑一遍，期望每个都完美",
+    "behaviors": [
+      "顺序遍历全部中文语料",
+      "检查每个响应的 X-TTS-Engine 头"
+    ],
+    "corpus_filter": {"language": "zh", "mode": "speech"},
+    "max_interactions": 10,
+    "expected_min_score": 9.0,
+    "checks": [
+      "100% 通过率",
+      "所有引擎名正确"
+    ]
+  },
+  {
+    "id": "P06",
+    "name": "边界攻击者",
+    "description": "故意发 edge_cases 里的恶意输入",
+    "behaviors": [
+      "XSS 尝试",
+      "SQL 注入",
+      "HTML 标签",
+      "超长文本"
+    ],
+    "corpus_filter": {"scenario": "edge"},
+    "max_interactions": 10,
+    "expected_min_score": 8.0,
+    "checks": [
+      "不返回 500",
+      "不 crash 服务",
+      "不执行恶意代码"
+    ]
+  },
+  {
+    "id": "P07",
+    "name": "多引擎对比",
+    "description": "同一段文字挨个跑 vibevoice/qwen/edge 对比",
+    "behaviors": [
+      "固定语料",
+      "依次调用三个引擎",
+      "对比首帧延迟"
+    ],
+    "corpus_filter": {"id": "SP_EN_001"},
+    "max_interactions": 3,
+    "expected_min_score": 7.5,
+    "checks": [
+      "vibevoice 至少成功 1 次",
+      "edge 100% 成功",
+      "可对比 duration_ms"
+    ]
+  },
+  {
+    "id": "P08",
+    "name": "离线用户",
+    "description": "模拟 edge-tts 不可用的情况",
+    "behaviors": [
+      "只跑 vibevoice 和 qwen"
+    ],
+    "corpus_filter": {"language": "en"},
+    "max_interactions": 5,
+    "skip_engines": ["edge"],
+    "expected_min_score": 7.0,
+    "checks": [
+      "没有 edge 也能跑英文"
+    ]
+  },
+  {
+    "id": "P09",
+    "name": "健康巡检",
+    "description": "只调 /health 和 /voices，不做生成",
+    "behaviors": [
+      "GET /health",
+      "GET /voices",
+      "GET /health again"
+    ],
+    "corpus_filter": {},
+    "max_interactions": 3,
+    "health_only": true,
+    "expected_min_score": 10.0,
+    "checks": [
+      "health 返回 json",
+      "voices 非空",
+      "响应时间 < 100ms"
+    ]
+  },
+  {
+    "id": "P10",
+    "name": "混沌工程师",
+    "description": "混合所有行为，真实用户仿真",
+    "behaviors": [
+      "70% 中文 + 30% 英文",
+      "随机间隔 0.5-3 秒",
+      "偶尔切 engine",
+      "偶尔调 speed"
+    ],
+    "corpus_filter": {},
+    "max_interactions": 15,
+    "expected_min_score": 8.0,
+    "checks": [
+      "综合稳定性",
+      "多引擎混合降级正常"
+    ]
+  }
+]

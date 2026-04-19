@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Node.js
+node_modules/
+.vite/
+
+# 模型文件（太大不入 git）
+models/vibevoice-realtime-0.5b/
+models/voices/
+models/text_examples/
+models/.cache/
+*.safetensors
+*.pt
+!models/README.md
+
+# 临时/测试产物
+tests/e2e/report.json
+*.wav
+*.mp3
+*.webm
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 计划文件（开发用，可选入 git）
+# .plan/

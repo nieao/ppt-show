@@ -1,0 +1,83 @@
+{
+  "score": 91.7,
+  "passed": 11,
+  "total": 12,
+  "tests": [
+    {
+      "name": "T01 页面加载 + 核心元素",
+      "passed": true,
+      "detail": "全部找到 + 模块就绪",
+      "ms": 946
+    },
+    {
+      "name": "T12 页面标题",
+      "passed": true,
+      "detail": "title='演讲辅助系统 V3'",
+      "ms": 0
+    },
+    {
+      "name": "T02 工具栏菜单切换",
+      "passed": true,
+      "detail": "打开后可见: True",
+      "ms": 1146
+    },
+    {
+      "name": "T03 模式切换",
+      "passed": true,
+      "detail": "[('teacher', True), ('chat', True), ('speech', True)]",
+      "ms": 1684
+    },
+    {
+      "name": "T06 AI 模式点切换",
+      "passed": true,
+      "detail": "4 个点, active: [True, True, True, True]",
+      "ms": 819
+    },
+    {
+      "name": "T04 设置抽屉开关",
+      "passed": true,
+      "detail": "打开后可见: True",
+      "ms": 1307
+    },
+    {
+      "name": "T05 话题输入",
+      "passed": true,
+      "detail": "输入值: 人工智能入门",
+      "ms": 2315
+    },
+    {
+      "name": "T07 TTS 开/关",
+      "passed": false,
+      "detail": "name 'before' is not defined",
+      "ms": 541
+    },
+    {
+      "name": "T08 翻页导航",
+      "passed": true,
+      "detail": "前进后退均可点击",
+      "ms": 663
+    },
+    {
+      "name": "T09 TTS API /speak",
+      "passed": true,
+      "detail": "status=200, engine=vibevoice, size=64044",
+      "ms": 981
+    },
+    {
+      "name": "T10 TTS API 中文路由",
+      "passed": true,
+      "detail": "engine=edge, size=16416",
+      "ms": 1297
+    },
+    {
+      "name": "T11 无 console error",
+      "passed": true,
+      "detail": "0 严重错误",
+      "ms": 0
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 404 (NOT FOUND)",
+    "[话题展开] 失败: Error: 未收到有效结果\n    at expandTopic (http://localhost:5173/src/modules/topic-expand.js?t=1775952724580:64:24)"
+  ]
+}

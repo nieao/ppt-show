@@ -1,0 +1,20 @@
+# PPT Show v2 后端依赖
+
+# Web 框架
+flask
+flask-cors
+
+# ASR 服务依赖
+torch
+torchaudio
+numpy
+soundfile
+
+# 文件编码检测（book_parser）
+chardet
+
+# B站弹幕
+blivedm
+
+# 测试
+pytest

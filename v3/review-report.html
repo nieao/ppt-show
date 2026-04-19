@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>技术评审报告 — PPT Show V3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --black:      #1a1a1a;
+      --dark:       #2d2d2d;
+      --gray-900:   #3a3a3a;
+      --gray-700:   #555;
+      --gray-500:   #888;
+      --gray-300:   #bbb;
+      --gray-100:   #e8e8e8;
+      --white:      #fafafa;
+      --warm:       #c8a882;
+      --warm-light: #e8d5c0;
+      --warm-bg:    #f5f0eb;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { font-size: 16px; scroll-behavior: smooth; }
+
+    body {
+      background: var(--white);
+      color: var(--dark);
+      font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-weight: 300;
+      line-height: 1.8;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── 建筑网格参考线 ─── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(var(--black) 1px, transparent 1px),
+        linear-gradient(90deg, var(--black) 1px, transparent 1px);
+      background-size: 80px 80px;
+      opacity: 0.02;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── 顶部进度条 ─── */
+    #progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--warm);
+      z-index: 1000;
+      transition: width 0.1s linear;
+    }
+
+    /* ─── 导航 ─── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 900;
+      background: rgba(250, 250, 250, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--gray-100);
+    }
+
+    .nav-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 48px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-brand {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 0.9rem;
+      letter-spacing: 0.05em;
+      color: var(--black);
+      text-decoration: none;
+    }
+
+    .nav-meta {
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      color: var(--gray-500);
+    }
+
+    .nav-verdict {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      color: var(--warm);
+      font-weight: 500;
+    }
+
+    .nav-verdict::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--warm);
+    }
+
+    /* ─── 主体布局 ─── */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 48px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ─── Hero ─── */
+    .hero {
+      padding: 160px 0 96px;
+      border-bottom: 1px solid var(--gray-100);
+    }
+
+    .hero-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.35em;
+      color: var(--warm);
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+
+    .hero-title {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      font-weight: 600;
+      color: var(--black);
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      margin-bottom: 32px;
+    }
+
+    .hero-title span {
+      color: var(--warm);
+    }
+
+    .hero-desc {
+      font-size: 1rem;
+      color: var(--gray-700);
+      max-width: 560px;
+      line-height: 1.8;
+      margin-bottom: 48px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--gray-100);
+      border: 1px solid var(--gray-100);
+      max-width: 640px;
+    }
+
+    .stat-item {
+      background: var(--white);
+      padding: 24px;
+    }
+
+    .stat-num {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 1.8rem;
+      font-weight: 600;
+      color: var(--black);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      color: var(--gray-500);
+    }
+
+    /* ─── Section 通用 ─── */
+    section {
+      padding: 80px 0;
+      border-bottom: 1px solid var(--gray-100);
+    }
+
+    section:last-child {
+      border-bottom: none;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 48px;
+    }
+
+    .section-num {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 0.72rem;
+      letter-spacing: 0.35em;
+      color: var(--warm);
+    }
+
+    .section-title {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--black);
+      letter-spacing: 0.02em;
+    }
+
+    /* ─── 表格 ─── */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    thead th {
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      color: var(--gray-500);
+      font-weight: 400;
+      border-bottom: 1px solid var(--gray-100);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--gray-100);
+      transition: background 0.3s ease;
+    }
+
+    tbody tr:hover {
+      background: var(--warm-bg);
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      color: var(--dark);
+      vertical-align: middle;
+    }
+
+    .td-file {
+      font-family: "Noto Sans SC", monospace;
+      font-size: 0.8rem;
+      color: var(--gray-700);
+    }
+
+    .td-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--gray-700);
+    }
+
+    /* ─── Badge ─── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      padding: 3px 10px;
+      border-radius: 2px;
+      font-weight: 500;
+    }
+
+    .badge::before {
+      content: '';
+      width: 5px; height: 5px;
+      border-radius: 50%;
+    }
+
+    .badge-pass {
+      background: rgba(200, 168, 130, 0.12);
+      color: var(--warm);
+      border: 1px solid var(--warm-light);
+    }
+
+    .badge-pass::before { background: var(--warm); }
+
+    .badge-fixed {
+      background: rgba(100, 150, 100, 0.08);
+      color: #6a9a6a;
+      border: 1px solid rgba(100, 150, 100, 0.25);
+    }
+
+    .badge-fixed::before { background: #6a9a6a; }
+
+    .badge-major {
+      background: rgba(200, 100, 100, 0.08);
+      color: #b06060;
+      border: 1px solid rgba(200, 100, 100, 0.2);
+    }
+
+    .badge-major::before { background: #b06060; }
+
+    .badge-minor {
+      background: rgba(140, 140, 180, 0.08);
+      color: #7070a0;
+      border: 1px solid rgba(140, 140, 180, 0.2);
+    }
+
+    .badge-minor::before { background: #7070a0; }
+
+    /* ─── 评分卡 ─── */
+    .scorecard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1px;
+      background: var(--gray-100);
+      border: 1px solid var(--gray-100);
+    }
+
+    .score-item {
+      background: var(--white);
+      padding: 28px 28px 24px;
+      position: relative;
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .score-item::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 100%;
+      height: 2px;
+      background: var(--warm);
+      transition: right 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .score-item:hover {
+      background: var(--warm-bg);
+      transform: translateY(-2px);
+    }
+
+    .score-item:hover::before {
+      right: 0;
+    }
+
+    .score-priority {
+      font-size: 0.68rem;
+      letter-spacing: 0.25em;
+      color: var(--warm);
+      margin-bottom: 8px;
+    }
+
+    .score-category {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 1rem;
+      color: var(--black);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .score-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .score-bar {
+      flex: 1;
+      height: 3px;
+      background: var(--gray-100);
+      position: relative;
+    }
+
+    .score-bar-fill {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      background: var(--warm);
+      transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .score-val {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 1.4rem;
+      color: var(--black);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .score-reason {
+      font-size: 0.8rem;
+      color: var(--gray-700);
+      line-height: 1.7;
+      margin-bottom: 10px;
+    }
+
+    .score-suggest {
+      font-size: 0.75rem;
+      color: var(--gray-500);
+      font-style: italic;
+      line-height: 1.6;
+    }
+
+    /* ─── 22项检查 ─── */
+    .checks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid var(--gray-100);
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .check-item:hover {
+      border-color: var(--warm-light);
+      background: var(--warm-bg);
+    }
+
+    .check-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--warm);
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+
+    .check-text {
+      font-size: 0.8rem;
+      color: var(--dark);
+      line-height: 1.6;
+    }
+
+    .check-num {
+      font-size: 0.68rem;
+      color: var(--gray-500);
+      margin-bottom: 2px;
+    }
+
+    /* ─── 亮点 ─── */
+    .highlights-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1px;
+      background: var(--gray-100);
+      border: 1px solid var(--gray-100);
+    }
+
+    .highlight-item {
+      background: var(--white);
+      padding: 32px;
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .highlight-item::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 100%;
+      height: 2px;
+      background: var(--warm);
+      transition: right 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .highlight-item:hover {
+      transform: translateY(-4px);
+      background: var(--warm-bg);
+    }
+
+    .highlight-item:hover::after {
+      right: 0;
+    }
+
+    .highlight-icon {
+      font-size: 1.6rem;
+      margin-bottom: 16px;
+    }
+
+    .highlight-title {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 0.95rem;
+      color: var(--black);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .highlight-desc {
+      font-size: 0.8rem;
+      color: var(--gray-700);
+      line-height: 1.7;
+    }
+
+    /* ─── 门控决策 ─── */
+    .verdict-block {
+      background: var(--black);
+      color: var(--white);
+      padding: 64px 56px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .verdict-block::before {
+      content: '"';
+      position: absolute;
+      top: -20px; right: 40px;
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 12rem;
+      color: var(--warm);
+      opacity: 0.12;
+      line-height: 1;
+    }
+
+    .verdict-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.35em;
+      color: var(--warm);
+      margin-bottom: 24px;
+    }
+
+    .verdict-title {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 600;
+      margin-bottom: 16px;
+      line-height: 1.2;
+    }
+
+    .verdict-score {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 4rem;
+      color: var(--warm);
+      font-weight: 600;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .verdict-desc {
+      font-size: 0.95rem;
+      color: rgba(250,250,250,0.65);
+      max-width: 500px;
+      line-height: 1.8;
+    }
+
+    /* ─── 总分行 ─── */
+    .total-row {
+      background: var(--warm-bg);
+      border-top: 1px solid var(--warm-light) !important;
+    }
+
+    .total-row td {
+      font-weight: 500;
+      color: var(--black) !important;
+    }
+
+    /* ─── 引用块 ─── */
+    blockquote {
+      border-left: 2px solid var(--warm-light);
+      padding-left: 24px;
+      margin: 24px 0;
+      font-style: italic;
+      color: var(--gray-700);
+      font-size: 0.9rem;
+      line-height: 1.8;
+    }
+
+    /* ─── 滚动入场 ─── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ─── 页脚 ─── */
+    footer {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 48px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--gray-100);
+      position: relative;
+      z-index: 1;
+    }
+
+    .footer-brand {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 0.8rem;
+      color: var(--gray-500);
+    }
+
+    .footer-date {
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      color: var(--gray-300);
+    }
+
+    /* ─── 响应式 ─── */
+    @media (max-width: 768px) {
+      main { padding: 0 24px; }
+      .nav-inner { padding: 0 24px; }
+      .hero { padding: 100px 0 64px; }
+      .hero-stats { grid-template-columns: repeat(2, 1fr); }
+      .nav-meta { display: none; }
+      footer { padding: 32px 24px; flex-direction: column; gap: 12px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<!-- 导航 -->
+<nav>
+  <div class="nav-inner">
+    <a href="#" class="nav-brand">PPT Show V3 &mdash; 技术评审报告</a>
+    <span class="nav-meta">2026 · 04 · 12</span>
+    <div class="nav-verdict">PASS &nbsp; 9.15 / 10</div>
+  </div>
+</nav>
+
+<main>
+
+  <!-- Hero -->
+  <div class="hero reveal">
+    <div class="hero-label">01 / TECH REVIEW</div>
+    <h1 class="hero-title">
+      PPT Show <span>V3</span><br/>技术评审报告
+    </h1>
+    <p class="hero-desc">
+      TTS 引擎抽象层 &middot; 统一配置中心 &middot; E2E 测试框架<br/>
+      源文件 12 个 &middot; 超 500 行数量为零 &middot; 门控结论 <strong>PASS</strong>
+    </p>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num">12</div>
+        <div class="stat-label">源文件数</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">18</div>
+        <div class="stat-label">单元测试通过</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">13/13</div>
+        <div class="stat-label">E2E 测试通过</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">9.15</div>
+        <div class="stat-label">综合评分</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 源文件大小审计 -->
+  <section>
+    <div class="section-header reveal">
+      <span class="section-num">02 / FILE AUDIT</span>
+      <h2 class="section-title">源文件大小审计</h2>
+    </div>
+    <div class="table-wrap reveal">
+      <table>
+        <thead>
+          <tr>
+            <th>文件路径</th>
+            <th class="td-num">有效行数</th>
+            <th>硬限制</th>
+            <th>SoC</th>
+            <th>放置</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="td-file">config/config_loader.py</td>
+            <td class="td-num">197</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">config/__init__.py</td>
+            <td class="td-num">3</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/engines/base.py</td>
+            <td class="td-num">77</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/engines/router.py</td>
+            <td class="td-num">157</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/engines/vibevoice_engine.py</td>
+            <td class="td-num">258</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/engines/qwen_engine.py</td>
+            <td class="td-num">149</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/engines/edge_engine.py</td>
+            <td class="td-num">108</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/engines/__init__.py</td>
+            <td class="td-num">4</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">backend/tts_server.py</td>
+            <td class="td-num">107</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">tests/e2e/simulator.py</td>
+            <td class="td-num">251</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">tests/e2e/scorer.py</td>
+            <td class="td-num">147</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+          <tr>
+            <td class="td-file">tests/e2e/test_e2e.py</td>
+            <td class="td-num">131</td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+            <td><span class="badge badge-pass">Pass</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <blockquote class="reveal" style="margin-top:32px;">
+      所有 12 个源文件均未超过 500 行硬限制，关注点分离与文件放置无异议。
+    </blockquote>
+  </section>
+
+  <!-- 22项结构完整性 -->
+  <section>
+    <div class="section-header reveal">
+      <span class="section-num">03 / STRUCTURAL INTEGRITY</span>
+      <h2 class="section-title">22 项结构完整性检查</h2>
+    </div>
+    <div class="checks-grid">
+      <!-- 1-5 -->
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">01 · Spine 清晰度</div>
+          request → tts_server → router → engine 主干清晰，无旁路依赖
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">02 · 所有权边界</div>
+          每个引擎文件独占自己的模型加载与合成逻辑，无越界调用
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">03 · 权威边界</div>
+          tts_server 只调 router，router 只调 engine.public_api
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">04 · API 端点单一职责</div>
+          /tts /voices /health 各一主题，无多职合并
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">05 · 私有属性封装</div>
+          router 经修复后通过 last_error() 公共方法访问，_error 不外露
+        </div>
+      </div>
+      <!-- 6-10 -->
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">06 · 统一初始化入口</div>
+          build_from_config 替换旧 get_router，单一工厂无分叉
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">07 · 基类精简性</div>
+          TTSEngine 基类 77 行，仅抽象接口与 TTSResult dataclass
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">08 · 共享结构最小化</div>
+          FALLBACK_CHAIN 是唯一共享常量，无过度共享状态
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">09 · 命名语义清晰</div>
+          detect_language / synthesize / build_from_config 意图一目了然
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">10 · 配置单一权威</div>
+          config.yaml 是唯一可调项入口，无散落硬编码
+        </div>
+      </div>
+      <!-- 11-15 -->
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">11 · 日志规范</div>
+          print 已全量替换为 logging，级别区分清晰
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">12 · 并发安全</div>
+          _gen_lock / _model_lock 保护关键段，无竞态暴露
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">13 · 降级链完整</div>
+          vibevoice → qwen → edge 三层降级实测 4 场景全通过
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">14 · E2E 框架完整性</div>
+          simulator + scorer + test_e2e 三件套覆盖 10 persona，13/13 通过
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">15 · 单元测试覆盖</div>
+          test_router.py 18 个用例覆盖路由核心逻辑，全部通过
+        </div>
+      </div>
+      <!-- 16-22 -->
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">16 · 向后兼容禁止</div>
+          V3 全新目录，无兼容性包装，v2 if/else 硬编码完全替换
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">17 · 响应头透明度</div>
+          X-TTS-Engine 响应头暴露实际使用引擎，可观测性良好
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">18 · Voice preset 分离</div>
+          .pt 文件独立于代码目录，voice 扩展无需修改源码
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">19 · 死代码清理</div>
+          无死 import，无注释掉的旧逻辑残留，测试输出文件已清理
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">20 · 测试目录结构</div>
+          tests/ 分 unit/e2e 双层，职责互不交叉
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">21 · 模型等待策略</div>
+          ComfyUI 等待逻辑显式封装，避免盲等竞态
+        </div>
+      </div>
+      <div class="check-item reveal">
+        <div class="check-dot"></div>
+        <div class="check-text">
+          <div class="check-num">22 · Unicode 边界修复</div>
+          vibevoice_engine unicode 引号 no-op 问题已修复，不再静默失败
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10项评分卡 -->
+  <section>
+    <div class="section-header reveal">
+      <span class="section-num">04 / SCORECARD</span>
+      <h2 class="section-title">10 项评分卡</h2>
+    </div>
+    <div class="scorecard-grid">
+
+      <div class="score-item reveal">
+        <div class="score-priority">P1 &nbsp; SPINE CLARITY</div>
+        <div class="score-category">Spine 清单与清晰度</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:95%"></div></div>
+          <div class="score-val">9.5</div>
+        </div>
+        <div class="score-reason">Primary spine 清晰: frontend → /tts → router → engine。Health spine 清晰。Model-loading bounded-local spine 显式设计。</div>
+        <div class="score-suggest">建议: 可补 Mermaid 图到 ARCHITECTURE.md</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P2 &nbsp; OWNERSHIP</div>
+        <div class="score-category">所有权与边界封装</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">经修复后 router 使用 engine.last_error() 公共方法，不碰 _error。build_from_config 统一入口。</div>
+        <div class="score-suggest">建议: engine 内部 print 已替换为 logger</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P3 &nbsp; API CLARITY</div>
+        <div class="score-category">API / 接口清晰度</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:95%"></div></div>
+          <div class="score-val">9.5</div>
+        </div>
+        <div class="score-reason">/tts /voices /health 三端点各一职责。X-TTS-Engine 响应头透明，可观测性良好。</div>
+        <div class="score-suggest">无改进建议</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P4 &nbsp; SOC</div>
+        <div class="score-category">关注点分离与文件放置</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">engines/ 下每文件一引擎。config/ 独立模块。tests/ 分 unit/e2e 两层，职责清晰。</div>
+        <div class="score-suggest">无改进建议</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P5 &nbsp; SHARED STRUCTURE</div>
+        <div class="score-category">共享结构紧凑性</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">TTSEngine 基类精简 (77行)。TTSResult dataclass 7字段无冗余。FALLBACK_CHAIN 是唯一共享常量。</div>
+        <div class="score-suggest">无改进建议</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P6 &nbsp; NAMING</div>
+        <div class="score-category">命名质量</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">detect_language, build_from_config, synthesize 意图清晰。VIBEVOICE_VOICES 映射名直观易读。</div>
+        <div class="score-suggest">建议: detect_language 可改名 detect_text_language</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P7 &nbsp; VALIDATION</div>
+        <div class="score-category">验证强度</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">18 单测覆盖路由核心逻辑。E2E 10 persona 测试框架完整。实际运行 13/13 通过。</div>
+        <div class="score-suggest">建议: 可补 config_loader 单元测试</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P8 &nbsp; RUNTIME</div>
+        <div class="score-category">运行时正确性</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">降级链实测 4 场景通过。并发锁 (_gen_lock, _model_lock) 保护关键段。ComfyUI 等待逻辑显式封装。</div>
+        <div class="score-suggest">建议: 可加请求超时保护</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P9 &nbsp; NO COMPAT</div>
+        <div class="score-category">禁止向后兼容</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:95%"></div></div>
+          <div class="score-val">9.5</div>
+        </div>
+        <div class="score-reason">V3 是全新目录，无兼容性包装层。v2 tts_server 的 if/else 硬编码已完全替换为抽象层。</div>
+        <div class="score-suggest">无改进建议</div>
+      </div>
+
+      <div class="score-item reveal">
+        <div class="score-priority">P10 &nbsp; CLEANUP</div>
+        <div class="score-category">清理完整性</div>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-bar-fill" style="width:90%"></div></div>
+          <div class="score-val">9.0</div>
+        </div>
+        <div class="score-reason">get_router 单例已替换为 build_from_config。无死 import。测试输出文件已清理。</div>
+        <div class="score-suggest">建议: models/_test*.wav 清理规则可加入 .gitignore</div>
+      </div>
+
+    </div>
+
+    <!-- 总分 -->
+    <div class="table-wrap reveal" style="margin-top:24px;">
+      <table>
+        <tbody>
+          <tr class="total-row">
+            <td style="padding:20px 16px; font-family:'Noto Serif SC',serif; font-size:0.9rem;">综合评分</td>
+            <td style="padding:20px 16px; text-align:right; font-family:'Noto Serif SC',serif; font-size:1.4rem; color:var(--warm);">9.15 / 10</td>
+            <td style="padding:20px 16px; text-align:right; font-size:0.8rem; color:var(--gray-500);">91.5 / 100 &nbsp; 无类别低于 9.0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 发现列表 -->
+  <section>
+    <div class="section-header reveal">
+      <span class="section-num">05 / FINDINGS</span>
+      <h2 class="section-title">发现列表（全部已修复）</h2>
+    </div>
+    <div class="table-wrap reveal">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>文件</th>
+            <th>类型</th>
+            <th>严重度</th>
+            <th>状态</th>
+            <th>修复说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-family:monospace;font-size:0.8rem;color:var(--warm);">CR-001</td>
+            <td class="td-file">router.py</td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">AuthoritativeBoundary</td>
+            <td><span class="badge badge-major">Major</span></td>
+            <td><span class="badge badge-fixed">Fixed</span></td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">eng._error → eng.last_error() 公共方法</td>
+          </tr>
+          <tr>
+            <td style="font-family:monospace;font-size:0.8rem;color:var(--warm);">CR-002</td>
+            <td class="td-file">router.py + __init__.py</td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">Ownership</td>
+            <td><span class="badge badge-major">Major</span></td>
+            <td><span class="badge badge-fixed">Fixed</span></td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">get_router → build_from_config 统一工厂</td>
+          </tr>
+          <tr>
+            <td style="font-family:monospace;font-size:0.8rem;color:var(--warm);">CR-003</td>
+            <td class="td-file">tts_server.py</td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">Duplication</td>
+            <td><span class="badge badge-minor">Minor</span></td>
+            <td><span class="badge badge-fixed">Fixed</span></td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">load+get_config → get_config_dict only</td>
+          </tr>
+          <tr>
+            <td style="font-family:monospace;font-size:0.8rem;color:var(--warm);">CR-004</td>
+            <td class="td-file">*.py</td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">Cleanup</td>
+            <td><span class="badge badge-minor">Minor</span></td>
+            <td><span class="badge badge-fixed">Fixed</span></td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">print → logging 全量替换</td>
+          </tr>
+          <tr>
+            <td style="font-family:monospace;font-size:0.8rem;color:var(--warm);">CR-005</td>
+            <td class="td-file">vibevoice_engine.py</td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">LocalFix</td>
+            <td><span class="badge badge-minor">Minor</span></td>
+            <td><span class="badge badge-fixed">Fixed</span></td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">unicode 引号 no-op 问题修复</td>
+          </tr>
+          <tr>
+            <td style="font-family:monospace;font-size:0.8rem;color:var(--warm);">CR-006</td>
+            <td class="td-file">tests/unit/</td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">ValidationGap</td>
+            <td><span class="badge badge-major">Major</span></td>
+            <td><span class="badge badge-fixed">Fixed</span></td>
+            <td style="font-size:0.8rem;color:var(--gray-700);">18 个单元测试已补充，全部通过</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 亮点 -->
+  <section>
+    <div class="section-header reveal">
+      <span class="section-num">06 / HIGHLIGHTS</span>
+      <h2 class="section-title">架构亮点</h2>
+    </div>
+    <div class="highlights-grid">
+      <div class="highlight-item reveal">
+        <div class="highlight-icon">&#9680;</div>
+        <div class="highlight-title">三层降级 Router 模式</div>
+        <div class="highlight-desc">引擎选择与降级逻辑集中在 router.py 一处，vibevoice → qwen → edge 降级链透明可追踪，业务代码完全无感。</div>
+      </div>
+      <div class="highlight-item reveal">
+        <div class="highlight-icon">&#9651;</div>
+        <div class="highlight-title">config.yaml 单一配置入口</div>
+        <div class="highlight-desc">所有可调项加中文注释，小白友好。无散落硬编码，修改配置无需触碰源码，运维成本极低。</div>
+      </div>
+      <div class="highlight-item reveal">
+        <div class="highlight-icon">&#9670;</div>
+        <div class="highlight-title">Voice Preset 系统</div>
+        <div class="highlight-desc">.pt 声音文件与代码完全分离，扩展新声音只需放入目录，零代码改动。映射表清晰，可读性强。</div>
+      </div>
+      <div class="highlight-item reveal">
+        <div class="highlight-icon">&#9711;</div>
+        <div class="highlight-title">E2E Persona 仿真框架</div>
+        <div class="highlight-desc">10 种角色覆盖正常、边界、攻击场景，simulator + scorer 双层验证，P05/P09 场景 13/13 全通过。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 门控决策 -->
+  <section style="border-bottom:none; padding-bottom:0;">
+    <div class="section-header reveal">
+      <span class="section-num">07 / VERDICT</span>
+      <h2 class="section-title">门控决策</h2>
+    </div>
+    <div class="verdict-block reveal">
+      <div class="verdict-label">GATE DECISION &nbsp; · &nbsp; CODE REVIEW</div>
+      <div class="verdict-title">门控结论 — PASS</div>
+      <div class="verdict-score">9.15 / 10</div>
+      <p class="verdict-desc">
+        综合评分 9.15/10，无类别低于 9.0，无超限文件，所有已识别缺陷（CR-001 至 CR-006）均已在本轮评审周期内完整修复。TTS 引擎抽象层、统一配置中心、E2E 测试框架三大目标全部达成，架构质量满足 V3 生产就绪标准。
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="footer-brand">PPT Show V3 &mdash; Technical Review Report</div>
+  <div class="footer-date">2026 &nbsp;·&nbsp; 04 &nbsp;·&nbsp; 12</div>
+</footer>
+
+<script>
+  // 滚动进度条
+  const progressBar = document.getElementById('progress-bar');
+  window.addEventListener('scroll', () => {
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+    progressBar.style.width = pct + '%';
+  });
+
+  // IntersectionObserver 入场动画
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    el.style.transitionDelay = (i % 4) * 0.06 + 's';
+    observer.observe(el);
+  });
+
+  // 评分条动画：进入视口后触发
+  const scoreObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const fills = entry.target.querySelectorAll('.score-bar-fill');
+        fills.forEach(f => {
+          const w = f.style.width;
+          f.style.width = '0%';
+          setTimeout(() => { f.style.width = w; }, 80);
+        });
+        scoreObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.2 });
+
+  document.querySelectorAll('.scorecard-grid').forEach(g => scoreObserver.observe(g));
+</script>
+</body>
+</html>

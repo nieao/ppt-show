@@ -1,0 +1,107 @@
+/* ===== 主网格布局 ===== */
+.slide {
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  overflow: hidden;
+  transition: grid-template-columns 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.slide.right-expanded {
+  grid-template-columns: 1fr 2fr;
+}
+
+/* ===== 左侧：大纲展示区 ===== */
+.slide-left {
+  background: var(--black);
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 80px 56px 80px;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+}
+
+.slide-left::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100px; height: 3px;
+  background: var(--warm);
+}
+
+.slide-left::after {
+  content: '';
+  position: absolute;
+  top: 8%; right: 0;
+  width: 1px; height: 84%;
+  background: rgba(200,168,130,0.15);
+}
+
+/* ===== 右栏放大时，左侧内容缩小适配 ===== */
+.right-expanded .outline-num { font-size: 2.4rem; }
+.right-expanded .outline-title { font-size: 1.4rem; }
+.right-expanded .left-meme img { width: 120px; height: 120px; }
+.right-expanded .left-transcript { display: none; }
+.right-expanded .slide-left { padding: 60px 32px; }
+
+/* ===== 右侧：转写 + AI 内容 ===== */
+.slide-right {
+  background: #222;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  color: rgba(250,250,250,0.85);
+  overflow: hidden;
+}
+
+.slide-right::before {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 140px; height: 3px;
+  background: var(--warm);
+  opacity: 0.4;
+}
+
+/* ===== AI 内容区布局 ===== */
+.ai-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 32px;
+  scrollbar-width: none;
+  overflow-y: auto;
+  min-height: 0;
+}
+.ai-area::-webkit-scrollbar { display: none; }
+
+/* ===== 聊天模式下左栏布局微调 ===== */
+.slide.chat-mode .outline-num { font-size: 2.5rem; }
+.slide.chat-mode .outline-title {
+  font-size: 1.2rem; letter-spacing: 0.08em;
+  color: rgba(250,250,250,0.5);
+}
+.slide.chat-mode .left-meme { display: none; }
+.slide.chat-mode .outline-toc { display: none; }
+
+/* 聊天模式下右侧 AI 区从顶部开始 */
+.slide.chat-mode .ai-area {
+  justify-content: flex-start;
+  padding-top: 60px;
+}
+
+/* 聊天模式下隐藏模式圆点 */
+.slide.chat-mode .mode-dots { display: none; }
+
+/* 聊天模式下左侧对话气泡区（撑满底部空间） */
+.slide.chat-mode .left-transcript {
+  bottom: 24px; top: auto; height: 60vh;
+}
+
+/* ===== 播放控制条出现时，底部元素上移 ===== */
+.playback-bar.visible ~ .slide .page-nav { bottom: 68px; }

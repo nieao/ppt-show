@@ -1,0 +1,52 @@
+[
+  {
+    "id": "SP_EN_001",
+    "title": "Introduction to AI",
+    "transcript": "Artificial intelligence is transforming industries from healthcare to finance. Deep learning models are at the core of this revolution.",
+    "expected_keywords": ["artificial", "deep learning", "healthcare"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "en",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_EN_002",
+    "title": "Climate Change",
+    "transcript": "Global warming is accelerating faster than expected. We need immediate action on carbon emissions and renewable energy.",
+    "expected_keywords": ["warming", "carbon", "renewable"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "en",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_EN_003",
+    "title": "Entrepreneurship",
+    "transcript": "Building a startup is about solving real problems with scalable solutions. Focus on customer development first.",
+    "expected_keywords": ["startup", "customer", "scalable"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "en",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_EN_004",
+    "title": "Space Exploration",
+    "transcript": "Mars colonization, asteroid mining, and space telescopes are reshaping our understanding of the universe.",
+    "expected_keywords": ["Mars", "asteroid", "universe"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "en",
+    "mode": "speech"
+  },
+  {
+    "id": "SP_EN_005",
+    "title": "Machine Learning",
+    "transcript": "Supervised, unsupervised, and reinforcement learning are the three main paradigms in modern machine learning.",
+    "expected_keywords": ["supervised", "reinforcement", "paradigm"],
+    "min_output_chars": 100,
+    "scenario": "speech",
+    "language": "en",
+    "mode": "speech"
+  }
+]

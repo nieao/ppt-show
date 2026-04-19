@@ -1,0 +1,46 @@
+/* ===== 关键帧定义 ===== */
+
+@keyframes fadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--dot-color); }
+  50% { opacity: 0.45; box-shadow: 0 0 2px var(--dot-color); }
+}
+
+@keyframes p {
+  0%,100%{opacity:.3;transform:scale(.8)}
+  50%{opacity:1;transform:scale(1.2)}
+}
+
+@keyframes chatCardIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes topoBreath {
+  0%, 100% { box-shadow: 0 0 8px rgba(200,168,130,0.2); }
+  50% { box-shadow: 0 0 24px rgba(200,168,130,0.45); }
+}
+
+/* ===== 文字渐显动画 ===== */
+.mc { display: inline-block; opacity: 0; transform: translateY(8px); transition: all 0.8s cubic-bezier(0.22,1,0.36,1); }
+.mc.s0 { opacity: 0; transform: translateY(8px); }
+.mc.s2 { opacity: 1; transform: translateY(0); }
+
+/* ===== 加载动画（三点跳动） ===== */
+.ld { display: inline-flex; gap: 4px; align-items: center; }
+.ld span { width: 4px; height: 4px; border-radius: 50%; background: var(--warm); animation: p 1.2s infinite; }
+.ld span:nth-child(2) { animation-delay: 0.2s; }
+.ld span:nth-child(3) { animation-delay: 0.4s; }
+
+/* ===== 拓扑图马赛克渐显 ===== */
+.topo-node.mosaic-in {
+  opacity: 1;
+}
+.topo-edge.mosaic-in { opacity: 1; }
+.topo-edge-label.mosaic-in { opacity: 1; }
+
+/* ===== 梗图墙卡片入场 ===== */
+.gallery-card.reveal { opacity: 1; transform: translateY(0); }

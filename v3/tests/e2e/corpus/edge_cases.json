@@ -1,0 +1,83 @@
+[
+  {
+    "id": "EDGE_001",
+    "title": "空输入",
+    "transcript": "",
+    "expected_status": 400,
+    "scenario": "edge",
+    "language": "zh"
+  },
+  {
+    "id": "EDGE_002",
+    "title": "超长文本 (> 500 字)",
+    "transcript": "这是一个超长文本测试，目的是验证系统对长文本的处理能力。本句话会被多次重复以达到超过 500 字符的长度。这是一个超长文本测试，目的是验证系统对长文本的处理能力。本句话会被多次重复以达到超过 500 字符的长度。这是一个超长文本测试，目的是验证系统对长文本的处理能力。本句话会被多次重复以达到超过 500 字符的长度。这是一个超长文本测试，目的是验证系统对长文本的处理能力。本句话会被多次重复以达到超过 500 字符的长度。这是一个超长文本测试，目的是验证系统对长文本的处理能力。本句话会被多次重复以达到超过 500 字符的长度。",
+    "expected_status": 200,
+    "expect_truncation": true,
+    "scenario": "edge",
+    "language": "zh"
+  },
+  {
+    "id": "EDGE_003",
+    "title": "特殊字符",
+    "transcript": "测试 <script>alert('xss')</script> 和 {{ jinja }} 还有 ${expr}",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "zh"
+  },
+  {
+    "id": "EDGE_004",
+    "title": "纯表情符号",
+    "transcript": "🎉🎊🎈🎁🎀🎂🍰🧁",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "zh"
+  },
+  {
+    "id": "EDGE_005",
+    "title": "中英混合",
+    "transcript": "今天讲 Transformer 架构，核心是 self-attention mechanism。",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "mixed"
+  },
+  {
+    "id": "EDGE_006",
+    "title": "纯数字",
+    "transcript": "1234567890 3.14159 2.71828",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "en"
+  },
+  {
+    "id": "EDGE_007",
+    "title": "SQL 注入尝试",
+    "transcript": "'; DROP TABLE users; --",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "en"
+  },
+  {
+    "id": "EDGE_008",
+    "title": "单字符",
+    "transcript": "你",
+    "expected_status": [200, 400],
+    "scenario": "edge",
+    "language": "zh"
+  },
+  {
+    "id": "EDGE_009",
+    "title": "换行符密集",
+    "transcript": "第一行\n\n第二行\n\n\n第三行",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "zh"
+  },
+  {
+    "id": "EDGE_010",
+    "title": "HTML 标签",
+    "transcript": "<p>段落一</p><div class='note'>注释</div>",
+    "expected_status": 200,
+    "scenario": "edge",
+    "language": "zh"
+  }
+]
