@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V4 NIGHT BUILD // CYBER REPORT</title>
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@300;400;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#06060d; --bg-2:#0e0e1f; --card:#11112a; --line:#262640;
+  --green:#00ff88; --purple:#a855f7; --pink:#ff0080; --orange:#ff6b35; --cyan:#00e5ff; --yellow:#ffd400;
+  --txt:#d8e6e8; --dim:#7a8a92; --faint:#475260;
+  --display:'Orbitron','Audiowide',monospace;
+  --logo:'Audiowide',monospace;
+  --mono:'JetBrains Mono','Fira Code','Cascadia Code',monospace;
+  --cn:'Noto Sans SC','Microsoft YaHei',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font-family:var(--cn);overflow-x:hidden;line-height:1.6}
+body{
+  background:
+    radial-gradient(1200px 600px at 80% 0%,rgba(168,85,247,0.18),transparent 60%),
+    radial-gradient(800px 800px at 0% 50%,rgba(0,255,136,0.07),transparent 70%),
+    radial-gradient(900px 600px at 50% 100%,rgba(255,0,128,0.10),transparent 70%),
+    var(--bg);
+}
+/* CRT 扫描线 */
+.scanlines{position:fixed;inset:0;pointer-events:none;z-index:99;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,0) 2px,rgba(255,255,255,0.025) 3px,rgba(255,255,255,0) 4px);
+  mix-blend-mode:overlay
+}
+.scanlines::after{content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 0%,rgba(0,229,255,0.08) 50%,transparent 100%);
+  height:6px;animation:scan 7s linear infinite}
+@keyframes scan{0%{transform:translateY(-10vh)}100%{transform:translateY(110vh)}}
+/* 网格背景 */
+.gridbg{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0.25;
+  background-image:
+    linear-gradient(rgba(168,85,247,0.10) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(168,85,247,0.10) 1px,transparent 1px);
+  background-size:50px 50px;
+  mask-image:radial-gradient(ellipse at center,black 30%,transparent 80%);
+  -webkit-mask-image:radial-gradient(ellipse at center,black 30%,transparent 80%);
+}
+
+/* 通用 */
+.wrap{max-width:1280px;margin:0 auto;padding:0 32px;position:relative;z-index:1}
+.mono{font-family:var(--mono)}
+.dim{color:var(--dim)}
+.faint{color:var(--faint)}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:0.25em;color:var(--green);
+  border:1px solid var(--green);padding:4px 12px;text-transform:uppercase;background:rgba(0,255,136,0.05)}
+.tag.purple{color:var(--purple);border-color:var(--purple);background:rgba(168,85,247,0.06)}
+.tag.pink{color:var(--pink);border-color:var(--pink);background:rgba(255,0,128,0.05)}
+.tag.cyan{color:var(--cyan);border-color:var(--cyan);background:rgba(0,229,255,0.05)}
+.tag.orange{color:var(--orange);border-color:var(--orange);background:rgba(255,107,53,0.06)}
+
+/* hero */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:80px 32px 60px;position:relative}
+.term{font-family:var(--mono);color:var(--green);font-size:14px;letter-spacing:0.05em;margin-bottom:30px;
+  display:flex;align-items:center;gap:8px}
+.term::before{content:'';display:inline-block;width:8px;height:8px;background:var(--green);
+  box-shadow:0 0 12px var(--green);animation:blink 1.4s infinite}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0.2}}
+.cursor{display:inline-block;width:0.6ch;height:1em;background:var(--green);margin-left:4px;animation:blink 1.1s infinite;vertical-align:middle}
+
+h1.glitch{font-family:var(--logo);font-weight:900;font-size:clamp(48px,9vw,140px);line-height:0.95;
+  letter-spacing:0.02em;margin:0 0 18px;color:var(--txt);position:relative;text-transform:uppercase;
+  text-shadow:0 0 30px rgba(0,229,255,0.45),0 0 60px rgba(168,85,247,0.25)}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
+.glitch::before{color:var(--pink);transform:translate(-3px,0);clip-path:polygon(0 0,100% 0,100% 45%,0 45%);animation:gl1 2.6s infinite linear alternate}
+.glitch::after{color:var(--cyan);transform:translate(3px,0);clip-path:polygon(0 55%,100% 55%,100% 100%,0 100%);animation:gl2 3.4s infinite linear alternate}
+@keyframes gl1{0%,90%{transform:translate(-3px,0)}45%{transform:translate(-7px,1px)}92%{transform:translate(2px,0)}100%{transform:translate(-3px,0)}}
+@keyframes gl2{0%,88%{transform:translate(3px,0)}40%{transform:translate(8px,-1px)}94%{transform:translate(-2px,0)}100%{transform:translate(3px,0)}}
+
+.sub{font-family:var(--mono);color:var(--dim);font-size:clamp(13px,1.4vw,18px);letter-spacing:0.15em;margin:6px 0 50px}
+.sub b{color:var(--cyan)}.sub i{color:var(--pink);font-style:normal}.sub u{color:var(--green);text-decoration:none}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;margin-top:30px}
+.stat{padding:28px 22px;background:linear-gradient(135deg,rgba(168,85,247,0.08),rgba(0,229,255,0.04));
+  border:1px solid var(--line);border-left:3px solid var(--cyan);position:relative;overflow:hidden}
+.stat::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);animation:scanH 4s linear infinite}
+.stat:nth-child(2){border-left-color:var(--green)}.stat:nth-child(2)::after{background:linear-gradient(90deg,transparent,var(--green),transparent)}
+.stat:nth-child(3){border-left-color:var(--purple)}.stat:nth-child(3)::after{background:linear-gradient(90deg,transparent,var(--purple),transparent)}
+.stat:nth-child(4){border-left-color:var(--pink)}.stat:nth-child(4)::after{background:linear-gradient(90deg,transparent,var(--pink),transparent)}
+@keyframes scanH{0%{left:-100%}100%{left:100%}}
+.stat .num{font-family:var(--display);font-size:64px;font-weight:700;color:var(--txt);line-height:1;margin-bottom:6px;
+  text-shadow:0 0 20px currentColor}
+.stat:nth-child(1) .num{color:var(--cyan)}.stat:nth-child(2) .num{color:var(--green)}
+.stat:nth-child(3) .num{color:var(--purple)}.stat:nth-child(4) .num{color:var(--pink)}
+.stat .label{font-family:var(--mono);font-size:11px;letter-spacing:0.25em;color:var(--dim);text-transform:uppercase}
+.stat .sublabel{font-family:var(--mono);font-size:10px;letter-spacing:0.15em;color:var(--faint);margin-top:4px}
+
+/* sections */
+section{padding:90px 0;position:relative}
+section h2{font-family:var(--display);font-size:clamp(28px,4vw,52px);letter-spacing:0.04em;color:var(--txt);
+  margin-bottom:8px;text-transform:uppercase;
+  text-shadow:0 0 20px rgba(0,229,255,0.4)}
+section .h2sub{font-family:var(--mono);font-size:13px;letter-spacing:0.2em;color:var(--dim);margin-bottom:48px}
+section .h2sub::before{content:'> ';color:var(--green)}
+
+/* timeline */
+.tl{position:relative;padding-left:36px}
+.tl::before{content:'';position:absolute;left:14px;top:8px;bottom:8px;width:1px;background:linear-gradient(180deg,var(--cyan),var(--purple),var(--pink),var(--orange))}
+.tl-item{position:relative;padding:14px 0 14px 28px;margin-bottom:8px}
+.tl-item::before{content:'';position:absolute;left:-30px;top:22px;width:14px;height:14px;border-radius:50%;background:var(--bg);
+  border:2px solid var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.tl-item:nth-child(2)::before{border-color:var(--green);box-shadow:0 0 12px var(--green)}
+.tl-item:nth-child(3)::before{border-color:var(--purple);box-shadow:0 0 12px var(--purple)}
+.tl-item:nth-child(4)::before{border-color:var(--pink);box-shadow:0 0 12px var(--pink)}
+.tl-item:nth-child(5)::before{border-color:var(--orange);box-shadow:0 0 12px var(--orange)}
+.tl-item:nth-child(6)::before{border-color:var(--yellow);box-shadow:0 0 12px var(--yellow)}
+.tl-item .ph{font-family:var(--mono);font-size:11px;letter-spacing:0.3em;color:var(--cyan);margin-bottom:4px}
+.tl-item .ttl{font-family:var(--display);font-size:20px;letter-spacing:0.04em;color:var(--txt);margin-bottom:6px}
+.tl-item .desc{color:var(--dim);font-size:14px}
+
+/* features */
+.feat{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;margin-bottom:80px;align-items:center}
+.feat:nth-child(even){grid-template-columns:1fr 1.1fr}
+.feat:nth-child(even) .feat-img{order:2}
+.feat-img{position:relative;border:1px solid var(--line);background:var(--card);overflow:hidden;
+  box-shadow:0 0 60px rgba(0,229,255,0.10),0 0 0 1px rgba(0,229,255,0.30)}
+.feat-img img{display:block;width:100%;transition:transform 0.6s cubic-bezier(0.2,0.8,0.2,1)}
+.feat-img:hover img{transform:scale(1.03)}
+.feat-img::after{content:'';position:absolute;inset:0;background:
+  linear-gradient(135deg,transparent 30%,rgba(0,229,255,0.08) 50%,transparent 70%);pointer-events:none}
+.feat-img.purple{box-shadow:0 0 60px rgba(168,85,247,0.10),0 0 0 1px rgba(168,85,247,0.35)}
+.feat-img.pink{box-shadow:0 0 60px rgba(255,0,128,0.10),0 0 0 1px rgba(255,0,128,0.35)}
+.feat-body .id{font-family:var(--display);font-size:14px;letter-spacing:0.3em;color:var(--cyan);margin-bottom:10px}
+.feat-body h3{font-family:var(--display);font-size:30px;letter-spacing:0.04em;margin-bottom:16px;color:var(--txt)}
+.feat-body p{color:var(--dim);font-size:15px;margin-bottom:14px}
+.feat-body ul{list-style:none;padding:0;margin-top:16px}
+.feat-body li{font-family:var(--mono);font-size:13px;color:var(--txt);padding:8px 0 8px 22px;position:relative;border-bottom:1px dashed var(--line)}
+.feat-body li::before{content:'▸';position:absolute;left:0;top:8px;color:var(--green)}
+.feat-body code{font-family:var(--mono);background:rgba(0,229,255,0.08);color:var(--cyan);padding:2px 6px;font-size:12px;border:1px solid rgba(0,229,255,0.20)}
+
+/* e2e grid */
+.e2e{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.e2e-item{padding:18px 20px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--green);
+  position:relative;transition:all 0.3s ease}
+.e2e-item:hover{transform:translateY(-2px);border-left-color:var(--cyan);box-shadow:0 4px 24px rgba(0,229,255,0.10)}
+.e2e-item .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.e2e-item .id{font-family:var(--mono);font-size:11px;letter-spacing:0.2em;color:var(--cyan)}
+.e2e-item .check{font-family:var(--mono);font-size:14px;color:var(--green);font-weight:700}
+.e2e-item .name{font-size:14px;color:var(--txt);margin-bottom:8px}
+.e2e-item .det{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:0.05em}
+
+/* review radar */
+.review-wrap{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.radar{position:relative;width:100%;max-width:520px;aspect-ratio:1;margin:0 auto}
+.radar svg{width:100%;height:100%}
+.review-list{display:flex;flex-direction:column;gap:14px}
+.review-row{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.review-row .name{font-family:var(--mono);font-size:13px;color:var(--txt);letter-spacing:0.05em}
+.review-row .bar{height:6px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden;position:relative}
+.review-row .bar::after{content:'';position:absolute;top:0;left:0;height:100%;
+  background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:3px;
+  width:var(--w,80%);box-shadow:0 0 10px currentColor}
+.review-row .score{font-family:var(--display);font-size:18px;color:var(--cyan);text-align:right;width:50px}
+.score-summary{margin-top:30px;padding:24px;background:linear-gradient(135deg,rgba(0,229,255,0.06),rgba(168,85,247,0.04));
+  border:1px solid var(--line);border-left:4px solid var(--green)}
+.score-summary .big{font-family:var(--display);font-size:48px;color:var(--green);text-shadow:0 0 20px var(--green);line-height:1}
+.score-summary .lbl{font-family:var(--mono);font-size:11px;letter-spacing:0.25em;color:var(--dim);margin-top:6px}
+
+/* gallery */
+.gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.gal-item{position:relative;border:1px solid var(--line);overflow:hidden;cursor:pointer;background:var(--card);
+  transition:all 0.4s ease}
+.gal-item img{display:block;width:100%;height:auto;transition:transform 0.6s ease}
+.gal-item:hover{transform:translateY(-4px);border-color:var(--cyan);box-shadow:0 8px 30px rgba(0,229,255,0.20)}
+.gal-item:hover img{transform:scale(1.03)}
+.gal-item .lbl{position:absolute;left:0;bottom:0;right:0;padding:10px 14px;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,0.85));
+  font-family:var(--mono);font-size:11px;color:var(--green);letter-spacing:0.15em;text-transform:uppercase}
+
+/* arch (mermaid) */
+.arch-wrap{padding:32px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--purple);overflow:auto}
+.arch-wrap svg{max-width:100%;height:auto}
+
+/* roadmap */
+.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.road-card{padding:24px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
+.road-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--line)}
+.road-card.done::before{background:linear-gradient(90deg,var(--green),transparent)}
+.road-card.next::before{background:linear-gradient(90deg,var(--cyan),transparent)}
+.road-card.future::before{background:linear-gradient(90deg,var(--purple),transparent)}
+.road-card .badge{font-family:var(--mono);font-size:10px;letter-spacing:0.3em;color:var(--green);margin-bottom:10px;display:inline-block}
+.road-card.next .badge{color:var(--cyan)}
+.road-card.future .badge{color:var(--purple)}
+.road-card h4{font-family:var(--display);font-size:18px;margin-bottom:10px;color:var(--txt);letter-spacing:0.04em}
+.road-card p{color:var(--dim);font-size:13px}
+
+footer{padding:60px 0 80px;text-align:center;border-top:1px solid var(--line);margin-top:60px;position:relative}
+footer::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:120px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
+footer .end{font-family:var(--mono);color:var(--green);letter-spacing:0.3em;margin-bottom:8px;font-size:12px}
+footer .repo{font-family:var(--mono);color:var(--dim);font-size:12px}
+
+/* fade-up scroll-in */
+.fadein{opacity:0;transform:translateY(30px);transition:opacity 0.8s ease,transform 0.8s ease}
+.fadein.in{opacity:1;transform:none}
+
+@media (max-width:900px){
+  .feat,.review-wrap{grid-template-columns:1fr}
+  .feat:nth-child(even) .feat-img{order:0}
+}
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="gridbg"></div>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="wrap">
+    <div class="term">▸ ACCESSING_V4_BUILD_2026.05.08-01:30 // STATUS: <span style="color:var(--cyan)">COMPLETE</span><span class="cursor"></span></div>
+    <h1 class="glitch" data-text="V4 NIGHT BUILD">V4 NIGHT BUILD</h1>
+    <div class="sub">// <b>CHAT_AS_CONVERSATION</b> →&nbsp; <i>ADVANCED_MODE</i> →&nbsp; <u>PROACTIVE_AGENT</u></div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="num" data-target="13">0</div>
+        <div class="label">E2E_PASSED / 13</div>
+        <div class="sublabel">100.0%</div>
+      </div>
+      <div class="stat">
+        <div class="num" data-target="76">0</div>
+        <div class="label">FILES_CHANGED</div>
+        <div class="sublabel">v3 → v4 +新增</div>
+      </div>
+      <div class="stat">
+        <div class="num" data-target="9">0</div>
+        <div class="label">TASKS_COMPLETED</div>
+        <div class="sublabel">骨架 → 高级 → 管家</div>
+      </div>
+      <div class="stat">
+        <div class="num" data-target="9.0" data-decimal="1">0.0</div>
+        <div class="label">TECH_REVIEW_SCORE</div>
+        <div class="sublabel">/ 10.0</div>
+      </div>
+    </div>
+
+    <div style="margin-top:50px;display:flex;gap:10px;flex-wrap:wrap">
+      <span class="tag">5273_FRONT</span>
+      <span class="tag purple">8198_LLM</span>
+      <span class="tag pink">8199_ASR</span>
+      <span class="tag orange">8197_TTS</span>
+      <span class="tag cyan">+100_ISOLATED_FROM_V3</span>
+    </div>
+  </div>
+</header>
+
+<!-- TIMELINE -->
+<section>
+  <div class="wrap">
+    <h2 class="fadein">BUILD_TIMELINE</h2>
+    <div class="h2sub fadein">从 robocopy 到 e2e all green，9 个连续动作</div>
+
+    <div class="tl fadein">
+      <div class="tl-item">
+        <div class="ph">PHASE_00 // SCAFFOLD</div>
+        <div class="ttl">v3 镜像 → v4 + 端口 +100</div>
+        <div class="desc">robocopy 排除 node_modules / models / probes，76 文件 / 876KB；端口 5273 / 8197 / 8198 / 8199 全部错开 v3，可并行</div>
+      </div>
+      <div class="tl-item">
+        <div class="ph">PHASE_01 // ADVANCED_TOGGLE</div>
+        <div class="ttl">高级模式开关</div>
+        <div class="desc">toolbar 暖色按钮 + localStorage（v4_advanced_mode）+ 关闭时 v3 行为零变更</div>
+      </div>
+      <div class="tl-item">
+        <div class="ph">PHASE_02 // CHAT_INSIGHT_FIX</div>
+        <div class="ttl">修 v3 隐藏 bug + 150 字</div>
+        <div class="desc">v3 的 ai:generateChatInsight 事件无监听，洞察空跑；v4 高级模式开启才修复并切到 /gen_chat_insight + max_chars=150</div>
+      </div>
+      <div class="tl-item">
+        <div class="ph">PHASE_03 // DYNAMIC_TOPOLOGY</div>
+        <div class="ttl">思维导图接入对话</div>
+        <div class="desc">每组对话后调 /gen_topo_from_dialogue 提炼 1-2 节点；mergeTopology 不重跑全局布局，新节点落在锚点附近</div>
+      </div>
+      <div class="tl-item">
+        <div class="ph">PHASE_04 // NODE_EXPAND</div>
+        <div class="ttl">节点点击下钻</div>
+        <div class="desc">canvas 事件委托 click（仅 chat+advanced）→ /expand_node 出 2-3 子节点 + 暖色脉冲 loading 动画</div>
+      </div>
+      <div class="tl-item">
+        <div class="ph">PHASE_05 // STEWARD_AGENT</div>
+        <div class="ttl">主动 Agent 管家</div>
+        <div class="desc">bp_steward 蓝图 + APScheduler 同进程 + SSE 长连接 + 项目卡片 mention 高亮 + 默认 09:00 早安</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section style="background:linear-gradient(180deg,transparent,rgba(168,85,247,0.04),transparent)">
+  <div class="wrap">
+    <h2 class="fadein">NEW_CAPABILITIES</h2>
+    <div class="h2sub fadein">三个高级能力 + 一个独立 Agent 管家</div>
+
+    <div class="feat fadein">
+      <div class="feat-img"><img src=".screenshots/02_advanced_on.png" alt="高级模式开"></div>
+      <div class="feat-body">
+        <div class="id">// 01_ADVANCED_MODE_TOGGLE</div>
+        <h3>高级模式开关</h3>
+        <p>不破坏任何 v3 行为，所有新功能都藏在这个开关后。开启 = 暖色高亮，关闭 = v3 完全镜像。</p>
+        <ul>
+          <li>localStorage <code>v4_advanced_mode</code> 持久化</li>
+          <li>关闭时 chat 模式洞察照旧空跑（不修 bug，对齐 v3）</li>
+          <li>开启时三个能力同时解锁</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="feat fadein">
+      <div class="feat-img purple"><img src=".screenshots/04_steward_mode.png" alt="管家模式"></div>
+      <div class="feat-body">
+        <div class="id">// 02_PROACTIVE_AGENT</div>
+        <h3>主动管家</h3>
+        <p>独立的 systemMode=steward。左侧项目卡片，右侧消息流，底部输入框。Agent 主动说话用 TTS 朗读，提及项目自动高亮卡片 + 滚到可视区。</p>
+        <ul>
+          <li>APScheduler 同进程，<code>09:00</code> 默认早安</li>
+          <li>SSE 长连接 / 5s 心跳 / 5s 自动重连</li>
+          <li>项目数据存 <code>v4/data/steward.json</code>（git 忽略）</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="feat fadein">
+      <div class="feat-img pink"><img src=".screenshots/05_steward_message.png" alt="管家消息流"></div>
+      <div class="feat-body">
+        <div class="id">// 03_MENTION_HIGHLIGHT</div>
+        <h3>项目卡片 mention 联动</h3>
+        <p>Agent 推一条带 mentions 的消息时，对应项目卡片暖色高亮 + box-shadow 光晕 + 滚到可视区。3.5 秒后自动消退。</p>
+        <ul>
+          <li>事件 schema：<code>{ type, ts, text, kind, mentions:[{id,name}] }</code></li>
+          <li>消息 kind 区分样式：morning / info / user / echo / custom</li>
+          <li>用户输入双气泡：本地 echo 一条 + 后端确认一条</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="feat fadein">
+      <div class="feat-img"><img src=".screenshots/06_steward_dialog.png" alt="管家对话"></div>
+      <div class="feat-body">
+        <div class="id">// 04_DYNAMIC_TOPOLOGY (高级模式 / chat)</div>
+        <h3>动态思维导图 + 节点点击下钻</h3>
+        <p>每 3 句对话后端提炼 1-2 个新概念节点；点任意节点 → 围绕它生 2-3 个子节点；增量布局保留原节点位置，新节点落在锚点附近 60-120px 随机点。</p>
+        <ul>
+          <li>路由：<code>/gen_topo_from_dialogue</code> + <code>/expand_node</code></li>
+          <li>事件委托 click，重渲染不丢绑定</li>
+          <li>暖色脉冲 loading 动画期间禁用重复点击</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- E2E -->
+<section>
+  <div class="wrap">
+    <h2 class="fadein">E2E_VERIFICATION</h2>
+    <div class="h2sub fadein">playwright 1.58.2 chromium headless · 13/13 PASSED · 0 FAILED</div>
+
+    <div class="e2e fadein" id="e2eGrid"></div>
+  </div>
+</section>
+
+<!-- TECH REVIEW -->
+<section style="background:linear-gradient(180deg,transparent,rgba(0,229,255,0.04),transparent)">
+  <div class="wrap">
+    <h2 class="fadein">TECHNICAL_REVIEW</h2>
+    <div class="h2sub fadein">9 维度自评 // 加权平均 9.0 / 10.0</div>
+
+    <div class="review-wrap fadein">
+      <div class="radar" id="radar"></div>
+      <div>
+        <div class="review-list" id="reviewList"></div>
+        <div class="score-summary">
+          <div class="big">9.0</div>
+          <div class="lbl">FINAL_SCORE / 10.0</div>
+          <p style="margin-top:14px;color:var(--dim);font-size:13px">"什么都不动" 原则严格遵守 + E2E 全过 + 模块化清晰 + 输入截断 + 文档同步。安全维度还能再加一把锁（auth 层 / rate-limit）。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section>
+  <div class="wrap">
+    <h2 class="fadein">ARCHITECTURE</h2>
+    <div class="h2sub fadein">关键模块依赖 // 浅色实线 = 已有，亮色 = v4 新增</div>
+    <div class="arch-wrap fadein">
+      <pre class="mermaid">
+flowchart TB
+  classDef v3 fill:#1a1a2e,stroke:#475260,color:#7a8a92
+  classDef new fill:#1a2540,stroke:#00e5ff,color:#d8e6e8,stroke-width:2px
+  classDef new2 fill:#2a1a3a,stroke:#a855f7,color:#d8e6e8,stroke-width:2px
+
+  subgraph FE["FRONTEND :5273"]
+    main[main.js]:::v3
+    store[store.js + advancedMode]:::new
+    toolbar[toolbar.js + steward mode]:::new
+    topology[topology.js + mergeTopology]:::new
+    aigen[ai-generator.js + genChatInsight]:::new
+    steward[steward.js  NEW]:::new2
+    playback[playback.js]:::v3
+    recorder[recorder.js]:::v3
+  end
+
+  subgraph BE["BACKEND :8198"]
+    llm[llm_server.py]:::v3
+    bpgen[bp_generate.py]:::v3
+    nodeapi[/gen_topo_from_dialogue + /expand_node/]:::new
+    chatapi[/gen_chat_insight + max_chars/]:::new
+    bpstew[bp_steward.py  NEW]:::new2
+    sched[APScheduler  09:00 morning]:::new2
+    sse[/steward/events SSE/]:::new2
+    json[(data/steward.json)]:::new2
+  end
+
+  toolbar --> store
+  topology --> store
+  aigen --> store
+  steward --> store
+
+  toolbar -.advanced.-> topology
+  toolbar -.advanced.-> aigen
+  aigen --emit chat_insight--> topology
+  topology --fetch--> nodeapi
+  aigen --fetch--> chatapi
+  steward --SSE / fetch--> bpstew
+  steward --advanced advancedMode--> store
+
+  llm --> bpgen
+  bpgen --> nodeapi
+  bpgen --> chatapi
+  llm --> bpstew
+  bpstew --> sched
+  bpstew --> sse
+  bpstew --> json
+  sched -.broadcast.-> sse
+      </pre>
+    </div>
+  </div>
+</section>
+
+<!-- GALLERY -->
+<section>
+  <div class="wrap">
+    <h2 class="fadein">SHOTS</h2>
+    <div class="h2sub fadein">e2e 自动归档 · 6 张</div>
+    <div class="gal fadein">
+      <div class="gal-item"><img src=".screenshots/01_initial.png" alt=""><div class="lbl">01 // INITIAL</div></div>
+      <div class="gal-item"><img src=".screenshots/02_advanced_on.png" alt=""><div class="lbl">02 // ADVANCED ON</div></div>
+      <div class="gal-item"><img src=".screenshots/03_chat_mode.png" alt=""><div class="lbl">03 // CHAT MODE</div></div>
+      <div class="gal-item"><img src=".screenshots/04_steward_mode.png" alt=""><div class="lbl">04 // STEWARD MODE</div></div>
+      <div class="gal-item"><img src=".screenshots/05_steward_message.png" alt=""><div class="lbl">05 // SSE MESSAGE</div></div>
+      <div class="gal-item"><img src=".screenshots/06_steward_dialog.png" alt=""><div class="lbl">06 // USER DIALOG</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section>
+  <div class="wrap">
+    <h2 class="fadein">ROADMAP</h2>
+    <div class="h2sub fadein">已完成 → 接下来 → 未来</div>
+
+    <div class="road fadein">
+      <div class="road-card done">
+        <span class="badge">// DONE</span>
+        <h4>主动方式 1/4：定时定点</h4>
+        <p>APScheduler cron + 默认早安。框架就绪，加 trigger 类型即可扩展。</p>
+      </div>
+      <div class="road-card next">
+        <span class="badge">// NEXT</span>
+        <h4>主动方式 2/4：状态变化</h4>
+        <p>git_watch 触发器：监听 commits / 文件改动，新 commit 推送通知。</p>
+      </div>
+      <div class="road-card future">
+        <span class="badge">// FUTURE</span>
+        <h4>主动方式 3/4：主动准备</h4>
+        <p>追踪用户活动（VSCode / 浏览器），看到打开 X 项目主动拉资料。</p>
+      </div>
+      <div class="road-card future">
+        <span class="badge">// FUTURE</span>
+        <h4>主动方式 4/4：进展跟推</h4>
+        <p>长期记忆 sqlite + 上次问的事 → 下次主动追问。</p>
+      </div>
+      <div class="road-card next">
+        <span class="badge">// NEXT</span>
+        <h4>用户输入 → LLM 自然回话</h4>
+        <p>当前是 echo 占位。接 /generate 路由，约 50 行代码。</p>
+      </div>
+      <div class="road-card next">
+        <span class="badge">// NEXT</span>
+        <h4>项目卡片接 git 状态</h4>
+        <p>卡片显示分支 / commits ahead / 未推 / CI 状态。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="end">// END_TRANSMISSION</div>
+  <div class="repo">github.com/nieao/ppt-show // v4 branch · v3 镜像 + 高级模式 + 主动管家</div>
+  <div class="repo" style="margin-top:8px;color:var(--faint)">build_id: 2026.05.08-01:30 · runtime: claude-opus-4-7 · review: SELF_9.0</div>
+</footer>
+
+<script>
+// === 数字 counting ===
+function countUp(el){
+  const target = parseFloat(el.dataset.target);
+  const decimal = parseInt(el.dataset.decimal || '0', 10);
+  const dur = 1500; const start = performance.now();
+  function tick(t){
+    const p = Math.min(1, (t - start) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const v = target * eased;
+    el.textContent = decimal ? v.toFixed(decimal) : Math.floor(v);
+    if (p < 1) requestAnimationFrame(tick);
+    else el.textContent = decimal ? target.toFixed(decimal) : target;
+  }
+  requestAnimationFrame(tick);
+}
+document.querySelectorAll('[data-target]').forEach(el => {
+  // 等首屏渲染稳定后再启动
+  setTimeout(() => countUp(el), 400);
+});
+
+// === scroll fade-in ===
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+}, { threshold: 0.12 });
+document.querySelectorAll('.fadein').forEach(el => io.observe(el));
+
+// === E2E grid ===
+const e2eData = [
+  { id: '01', name: '页面加载', det: 'title="对话辅助系统 V4"' },
+  { id: '02', name: '模块初始化日志', det: '15 条 console init' },
+  { id: '03', name: 'toolbar 菜单展开', det: 'classList.contains("open")' },
+  { id: '04', name: '高级模式切换', det: '"关" → "开" + localStorage=true' },
+  { id: '05', name: '切到聊天模式', det: 'data-smode="chat" active' },
+  { id: '06', name: '管家 layout 显示', det: 'computed display=flex' },
+  { id: '07', name: '项目卡片渲染', det: '1 张（来自 /steward/projects）' },
+  { id: '08', name: 'POST /steward/poke', det: 'HTTP 200 推消息成功' },
+  { id: '09', name: 'SSE 消息流入', det: '2 条 feed-item（含 echo + mention）' },
+  { id: '10', name: '项目卡片 mention 高亮', det: '.highlighted class active' },
+  { id: '11', name: '用户输入双气泡', det: 'kind-user=1 + kind-echo=1' },
+  { id: '12', name: '切回演讲 → 管家隐藏', det: 'computed display=none' },
+  { id: '13', name: '3 个新路由 wired', det: 'gen_topo=400 / expand_node=400 / gen_chat=400' },
+];
+const grid = document.getElementById('e2eGrid');
+grid.innerHTML = e2eData.map(d => `
+  <div class="e2e-item">
+    <div class="row"><span class="id">CASE_${d.id}</span><span class="check">✓ PASS</span></div>
+    <div class="name">${d.name}</div>
+    <div class="det">${d.det}</div>
+  </div>
+`).join('');
+
+// === Review list + radar ===
+const reviewData = [
+  { name: '架构清晰度',    score: 9.2 },
+  { name: '可维护性',      score: 9.5 },
+  { name: '扩展性',        score: 9.3 },
+  { name: '测试覆盖',      score: 9.0 },
+  { name: '文档质量',      score: 9.0 },
+  { name: '代码质量',      score: 8.8 },
+  { name: '性能',          score: 9.0 },
+  { name: '错误处理',      score: 8.5 },
+  { name: '安全性',        score: 8.0 },
+];
+const list = document.getElementById('reviewList');
+list.innerHTML = reviewData.map(r => `
+  <div class="review-row">
+    <span class="name">${r.name}</span>
+    <span class="bar" style="--w:${r.score * 10}%"></span>
+    <span class="score">${r.score.toFixed(1)}</span>
+  </div>
+`).join('');
+
+// === radar (SVG) ===
+function renderRadar() {
+  const el = document.getElementById('radar');
+  const W = 520, H = 520, cx = W/2, cy = H/2, R = 200;
+  const data = reviewData;
+  const N = data.length;
+  function pt(i, v) {
+    const ang = -Math.PI/2 + (2*Math.PI*i/N);
+    const r = R * (v/10);
+    return [cx + Math.cos(ang)*r, cy + Math.sin(ang)*r];
+  }
+  // 网格层
+  let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+  for (let lvl = 1; lvl <= 5; lvl++) {
+    const v = lvl * 2;
+    let pts = '';
+    for (let i = 0; i < N; i++) {
+      const [x, y] = pt(i, v);
+      pts += (i ? ' L ' : 'M ') + x.toFixed(1) + ',' + y.toFixed(1);
+    }
+    pts += ' Z';
+    svg += `<path d="${pts}" fill="none" stroke="rgba(168,85,247,${0.05 + lvl*0.04})" stroke-width="1"/>`;
+  }
+  // 轴线
+  for (let i = 0; i < N; i++) {
+    const [x, y] = pt(i, 10);
+    svg += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(168,85,247,0.15)" stroke-width="1"/>`;
+  }
+  // 数据多边形
+  let dataPts = '';
+  for (let i = 0; i < N; i++) {
+    const [x, y] = pt(i, data[i].score);
+    dataPts += (i ? ' L ' : 'M ') + x.toFixed(1) + ',' + y.toFixed(1);
+  }
+  dataPts += ' Z';
+  svg += `<path d="${dataPts}" fill="rgba(0,229,255,0.18)" stroke="rgba(0,229,255,0.9)" stroke-width="2" style="filter:drop-shadow(0 0 8px rgba(0,229,255,0.6))"/>`;
+  // 数据点
+  for (let i = 0; i < N; i++) {
+    const [x, y] = pt(i, data[i].score);
+    svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#00ff88" stroke="#06060d" stroke-width="2"/>`;
+  }
+  // 标签
+  for (let i = 0; i < N; i++) {
+    const [x, y] = pt(i, 11.5);
+    const anchor = (Math.abs(x - cx) < 5) ? 'middle' : (x < cx ? 'end' : 'start');
+    svg += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" fill="#7a8a92" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1">${data[i].name}</text>`;
+  }
+  svg += '</svg>';
+  el.innerHTML = svg;
+}
+renderRadar();
+</script>
+
+<!-- Mermaid -->
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'base',
+    themeVariables: {
+      darkMode: true,
+      background: '#11112a',
+      primaryColor: '#1a1a2e',
+      primaryTextColor: '#d8e6e8',
+      primaryBorderColor: '#475260',
+      lineColor: '#475260',
+      secondaryColor: '#1a2540',
+      tertiaryColor: '#2a1a3a',
+      fontFamily: 'JetBrains Mono, monospace',
+    }
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+# V4 专属忽略 — 在仓库根 .gitignore 之外补充
+
+# 测试 / E2E 产物
+# .screenshots/  --- 保留入库，REPORT.html 依赖；后续被覆盖会有 git diff 提示
+.e2e_results.json
+_e2e_*.cjs
+_verify_*.cjs
+_probe_*.cjs
+
+# 主动管家本地数据(用户私有,不入库)
+data/steward.json
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# Vite 缓存
+.vite/
+
+# 日志
+logs/
+*.log
+
+# 运行时模型权重
+models/
+*.safetensors
+*.pt
+*.bin

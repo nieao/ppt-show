@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>对话辅助系统 V4</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+  <style>
+    /* V4 主动管家 — 建筑极简风样式 */
+    #stewardLayout {
+      position: fixed; inset: 0; z-index: 50;
+      background: #fafafa;
+      display: none;
+      flex-direction: row;
+      font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: #1a1a1a;
+    }
+    .steward-projects {
+      flex: 0 0 320px;
+      border-right: 1px solid #e8e8e8;
+      padding: 80px 32px 32px;
+      overflow-y: auto;
+      background: #fff;
+    }
+    .steward-section-label {
+      font-size: 0.64rem; letter-spacing: 0.4em; color: #c8a882;
+      margin-bottom: 8px;
+    }
+    .steward-section-title {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 1.2rem; letter-spacing: 0.04em; color: #1a1a1a;
+      margin-bottom: 28px;
+    }
+    .steward-projects-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+    .steward-project-card {
+      position: relative; display: flex; gap: 14px;
+      padding: 16px 18px;
+      border: 1px solid #e8e8e8; background: #fff;
+      transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+    }
+    .steward-project-card .card-num {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 0.85rem; color: #c8a882; opacity: 0.6;
+      letter-spacing: 0.05em; flex-shrink: 0;
+    }
+    .steward-project-card .card-body { flex: 1; min-width: 0; }
+    .steward-project-card .card-name {
+      font-family: "Noto Serif SC", Georgia, serif;
+      font-size: 1rem; color: #1a1a1a; line-height: 1.4; margin-bottom: 4px;
+    }
+    .steward-project-card .card-desc {
+      font-size: 0.78rem; color: #555; line-height: 1.5; margin-bottom: 4px;
+    }
+    .steward-project-card .card-path {
+      font-size: 0.68rem; color: #888; word-break: break-all;
+    }
+    .steward-project-card .card-del {
+      position: absolute; top: 8px; right: 10px;
+      background: transparent; border: none; color: #bbb;
+      font-size: 1.1rem; cursor: pointer; line-height: 1; padding: 4px 8px;
+    }
+    .steward-project-card:hover { border-color: #c8a882; transform: translateY(-2px); }
+    .steward-project-card.highlighted {
+      border-color: #c8a882;
+      box-shadow: 0 0 0 3px rgba(200, 168, 130, 0.18);
+      background: #f5f0eb;
+    }
+    .steward-add {
+      width: 100%; padding: 10px 16px;
+      background: transparent; border: 1px dashed #c8a882; color: #c8a882;
+      cursor: pointer; font-size: 0.78rem; letter-spacing: 0.15em;
+      transition: all 0.3s ease;
+    }
+    .steward-add:hover { background: #f5f0eb; }
+    .steward-feed {
+      flex: 1; display: flex; flex-direction: column;
+      padding: 80px 48px 24px; min-width: 0;
+    }
+    .steward-feed-list {
+      flex: 1; overflow-y: auto; padding: 8px 0; display: flex; flex-direction: column; gap: 16px;
+    }
+    .steward-feed-item {
+      max-width: 720px; padding: 16px 22px;
+      border-left: 2px solid #e8e8e8; background: #fff;
+    }
+    .steward-feed-item.kind-morning { border-left-color: #c8a882; background: #fbf8f4; }
+    .steward-feed-item.kind-user    { border-left-color: #888; align-self: flex-end; max-width: 520px; }
+    .steward-feed-item.kind-echo    { border-left-color: #bbb; }
+    .steward-feed-item.kind-info    { border-left-color: #82b8c8; }
+    .steward-feed-item .feed-meta {
+      display: flex; gap: 12px; font-size: 0.66rem; letter-spacing: 0.2em;
+      color: #888; text-transform: uppercase; margin-bottom: 6px;
+    }
+    .steward-feed-item .feed-text { font-size: 0.95rem; line-height: 1.7; color: #2d2d2d; white-space: pre-wrap; }
+    .steward-feed-item .feed-mentions {
+      margin-top: 8px; font-size: 0.7rem; color: #c8a882; letter-spacing: 0.05em;
+    }
+    .steward-empty {
+      color: #888; font-size: 0.85rem; padding: 32px 0; text-align: center;
+    }
+    .steward-input-row {
+      display: flex; gap: 10px; padding: 16px 0; border-top: 1px solid #e8e8e8;
+    }
+    #stewardInput {
+      flex: 1; padding: 10px 14px;
+      border: 1px solid #e8e8e8; background: #fff; font-size: 0.9rem; outline: none;
+      transition: border 0.2s ease;
+    }
+    #stewardInput:focus { border-color: #c8a882; }
+    #stewardSendBtn {
+      padding: 10px 24px; background: #c8a882; color: #fff;
+      border: 1px solid #c8a882; cursor: pointer; font-size: 0.85rem; letter-spacing: 0.15em;
+    }
+    #stewardSendBtn:hover { background: #b59770; }
+  </style>
+</head>
+<body>
+
+<div class="slide">
+  <!-- 左侧：大纲大字展示 -->
+  <div class="slide-left">
+    <div class="outline-num" id="outlineNum">01</div>
+    <div class="outline-title" id="outlineTitle">准备开始</div>
+    <div class="left-meme" id="leftMeme"></div>
+
+    <!-- 大纲缩略列表 -->
+    <div class="outline-toc" id="outlineToc">
+      <div class="toc-label">OUTLINE</div>
+    </div>
+
+    <!-- 左侧底部：转写字幕（渐隐滚动） -->
+    <div class="left-transcript" id="leftTranscript">
+      <div class="left-transcript-inner" id="tLines">
+        <div class="t-line" style="opacity:0.3">等待录音...</div>
+      </div>
+      <div class="left-transcript-fade-top"></div>
+      <div class="left-transcript-fade-bottom"></div>
+    </div>
+
+    <!-- AI 模式切换（四个彩色点） -->
+    <div class="mode-dots">
+      <button class="mode-dot active" data-mode="quote" data-label="金句" style="--dot-color:#c8a882"></button>
+      <button class="mode-dot" data-mode="example" data-label="举例" style="--dot-color:#82b8c8"></button>
+      <button class="mode-dot" data-mode="explain" data-label="解释" style="--dot-color:#a8c882"></button>
+      <button class="mode-dot" data-mode="summary" data-label="汇总" style="--dot-color:#c882a8"></button>
+    </div>
+
+    <!-- 翻页 + 录音控制 -->
+    <div class="page-nav">
+      <button class="page-btn" id="prevBtn">&larr;</button>
+      <span class="page-info" id="pageInfo">0 / 0</span>
+      <button class="page-btn" id="nextBtn">&rarr;</button>
+      <span style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        <span class="rec-label" id="recStatus" style="font-size:0.68rem;color:rgba(250,250,250,0.35)">识别已关</span>
+        <span class="rec-time" id="recTime" style="visibility:hidden;font-family:'Noto Serif SC',serif;font-size:0.72rem;color:var(--warm)">00:00</span>
+        <button class="rec-btn" id="recordBtn" style="opacity:0.25;pointer-events:none"><div class="rdot"></div></button>
+      </span>
+    </div>
+  </div>
+
+  <!-- 右侧：AI 内容 -->
+  <div class="slide-right">
+    <!-- 知识拓扑图（教师模式） -->
+    <div class="topo-area" id="topoArea">
+      <div class="topo-expand-hint" id="topoExpandHint">⇔</div>
+      <div class="topo-canvas" id="topoCanvas">
+        <div class="topo-empty" id="topoEmpty">开始教学后生成知识拓扑图</div>
+      </div>
+    </div>
+    <!-- AI 内容 -->
+    <div class="ai-area" id="aiArea">
+      <div class="ai-empty" id="aiEmpty">等待演讲开始</div>
+    </div>
+  </div>
+</div>
+
+<!-- V4 主动 Agent 管家 layout（systemMode=steward 时显示） -->
+<div id="stewardLayout">
+  <aside class="steward-projects">
+    <div class="steward-section-label">PROJECTS</div>
+    <div class="steward-section-title">项目卡片</div>
+    <div class="steward-projects-list" id="stewardProjectsList"></div>
+    <button class="steward-add" id="stewardAddProjBtn">+ 新增项目</button>
+  </aside>
+  <main class="steward-feed">
+    <div class="steward-section-label">STEWARD FEED</div>
+    <div class="steward-section-title">管家消息流</div>
+    <div class="steward-feed-list" id="stewardFeedList">
+      <div class="steward-empty">等待管家消息（默认每天 09:00 早安播报）</div>
+    </div>
+    <div class="steward-input-row">
+      <input id="stewardInput" placeholder="跟管家说点什么…（Enter 发送）" autocomplete="off" />
+      <button id="stewardSendBtn">发送</button>
+    </div>
+  </main>
+</div>
+
+<!-- 难度级别滑条（右侧竖直，教师模式可见） -->
+<div class="level-slider" id="levelSlider">
+  <div class="level-track" id="levelTrack">
+    <div class="level-fill" id="levelFill" style="height:50%"></div>
+    <div class="level-thumb" id="levelThumb" style="bottom:50%"></div>
+  </div>
+</div>
+
+<!-- 设置图标（右上角唯一入口） -->
+<div class="toolbar">
+  <button class="toolbar-icon" id="toolbarIcon">
+    <span class="toolbar-icon-line"></span>
+    <span class="toolbar-icon-line"></span>
+    <span class="toolbar-icon-line"></span>
+  </button>
+  <!-- 展开菜单 -->
+  <div class="toolbar-menu" id="toolbarMenu">
+    <div class="tbm-status">
+      <span class="tb-i"><span class="tb-d" id="asrDot"></span>ASR</span>
+      <span class="tb-i"><span class="tb-d" id="llmDot"></span>LLM</span>
+      <span class="tb-i"><span class="tb-d" id="stbDot"></span>备选</span>
+      <span class="tb-i"><span class="tb-d" id="comfyDot"></span>ComfyUI</span>
+      <span class="tb-i"><span class="tb-d" id="ttsDot"></span>TTS</span>
+    </div>
+    <div class="tbm-mode" id="tbmMode">
+      <button class="tbm-mode-btn active" data-smode="speech">演讲</button>
+      <button class="tbm-mode-btn" data-smode="teacher">教师</button>
+      <button class="tbm-mode-btn" data-smode="chat">聊天</button>
+      <button class="tbm-mode-btn" data-smode="steward">管家</button>
+    </div>
+    <div class="tbm-mode" id="tbmProvider">
+      <button class="tbm-mode-btn active" data-prov="cloud">云端</button>
+      <button class="tbm-mode-btn" data-prov="local">本地</button>
+    </div>
+    <div class="tbm-mode" id="tbmMemeMode">
+      <button class="tbm-mode-btn active" data-meme="batch">批量出图</button>
+      <button class="tbm-mode-btn" data-meme="realtime">实时出图</button>
+    </div>
+    <div class="tbm-actions">
+      <button class="tb-b" id="expandBtn">放大右栏</button>
+      <button class="tb-b" id="galleryBtn">梗图墙</button>
+      <button class="tb-b" id="asrBtn">识别：关</button>
+      <button class="tb-b" id="ttsBtn">朗读：关</button>
+      <button class="tb-b" id="exportHTMLBtn">导出HTML</button>
+      <button class="tb-b" id="exportMDBtn">导出MD</button>
+      <button class="tb-b" id="lectureBtn" style="background:var(--warm);color:#fff;border-color:var(--warm)">讲解</button>
+      <button class="tb-b" id="advancedBtn" title="开启动态思维导图 + 节点点击下钻 + 参考内容 150 字">高级模式：关</button>
+      <button class="tb-b" id="demoBtn">演示</button>
+      <button class="tb-b" id="teleprompterBtn">提词器</button>
+      <button class="tb-b" id="drawerBtn">演讲设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置抽屉 -->
+<div class="dov" id="dov"></div>
+<div class="drw" id="drw">
+  <div class="drw-h">
+    <div class="drw-l" style="margin:0">演讲设置</div>
+    <div class="drw-x" id="drwClose">&times;</div>
+  </div>
+  <div class="drw-b">
+    <div class="drw-s">
+      <div class="drw-l">系统模式</div>
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-switch-btn active" data-smode="speech">演讲模式</button>
+        <button class="mode-switch-btn" data-smode="teacher">教师模式</button>
+        <button class="mode-switch-btn" data-smode="chat">聊天模式</button>
+        <button class="mode-switch-btn" data-smode="steward">管家模式</button>
+      </div>
+      <div class="dh">演讲/教师/聊天/管家 — 管家模式打开主动 Agent，定时早安 + 项目卡片 + 消息流</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">AI 模型与引擎</div>
+      <div class="dr" style="gap:8px;margin-bottom:8px">
+        <label class="dh" style="flex:0 0 90px;align-self:center">LLM</label>
+        <select class="di" id="llmProviderSelect" style="flex:1;margin:0">
+          <option value="claude-cli">Claude CLI（订阅版，免 Key）</option>
+          <option value="codex-cli">OpenAI Codex CLI（OAuth）</option>
+          <option value="openai-web">ChatGPT 网页（chat2api）</option>
+          <option value="openai">OpenAI GPT-5.4 API</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="ollama">Ollama 本地</option>
+          <option value="mock">Mock（测试）</option>
+        </select>
+      </div>
+      <div class="dr" style="gap:8px;margin-bottom:8px">
+        <label class="dh" style="flex:0 0 90px;align-self:center">图片</label>
+        <select class="di" id="imageEngineSelect" style="flex:1;margin:0">
+          <option value="comfyui">ComfyUI 本地（Flux2-Klein）</option>
+          <option value="qwen">阿里云 Qwen-Image</option>
+          <option value="nanobanana2">Google Nano Banana 2</option>
+        </select>
+      </div>
+      <div class="dh">Key 配置在 v3/config/config.yaml 的 providers 节点 或环境变量</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">话题一键展开</div>
+      <div class="dr" style="gap:8px;margin-bottom:8px">
+        <input class="di" id="topicInput" placeholder="输入一个话题，AI 自动展开全部内容" style="flex:1;margin:0" />
+      </div>
+      <div class="dr" style="gap:8px">
+        <button class="db" id="topicOutlineBtn" style="flex:1">提纲模式</button>
+        <button class="db" id="topicDemoBtn" style="flex:1;background:var(--warm);color:#fff;border-color:var(--warm)">Demo 模式</button>
+      </div>
+      <div class="dh" id="topicHint">提纲模式：只填提纲，真人录音补充内容 &nbsp;|&nbsp; Demo 模式：AI 自动生成全部内容并播放</div>
+      <div id="topicProgress" style="display:none;margin-top:8px;">
+        <div style="font-size:0.78rem;color:var(--warm);display:flex;align-items:center;gap:6px">
+          <div class="ld" style="display:inline-flex;gap:3px"><span></span><span></span><span></span></div>
+          <span id="topicProgressText">正在展开话题...</span>
+        </div>
+      </div>
+    </div>
+    <div class="drw-s" id="bookImportSection" style="display:none">
+      <div class="drw-l">导入书籍（教师模式）</div>
+      <div class="dr" style="gap:8px;margin-bottom:8px">
+        <label class="db" style="flex:1;text-align:center;cursor:pointer;position:relative">
+          选择文件
+          <input type="file" id="bookFileInput" accept=".pdf,.docx,.doc,.txt,.md,.epub,.mobi" style="position:absolute;inset:0;opacity:0;cursor:pointer" />
+        </label>
+      </div>
+      <div class="dh" id="bookFileHint">支持 PDF / DOCX / TXT / EPUB / MOBI</div>
+      <div id="bookProgress" style="display:none;margin-top:8px">
+        <div style="font-size:0.78rem;color:var(--warm);display:flex;align-items:center;gap:6px">
+          <div class="ld" style="display:inline-flex;gap:3px"><span></span><span></span><span></span></div>
+          <span id="bookProgressText">正在解析...</span>
+        </div>
+      </div>
+      <div id="bookChapters" style="display:none;margin-top:12px">
+        <div style="font-size:0.72rem;color:var(--gray-500);margin-bottom:8px">
+          <span id="bookTitle" style="color:var(--warm)"></span>
+          <span id="bookMeta" style="margin-left:8px"></span>
+        </div>
+        <div id="bookChapterList" style="max-height:200px;overflow-y:auto"></div>
+        <div class="dr" style="gap:8px;margin-top:10px">
+          <button class="db" id="bookGenBtn" style="flex:1">生成提纲</button>
+          <button class="db" id="bookDemoBtn" style="flex:1;background:var(--warm);color:#fff;border-color:var(--warm)">自学模式</button>
+        </div>
+        <div class="dh">生成提纲：填充后手动讲解 &nbsp;|&nbsp; 自学模式：AI 自动生成讲稿并播放</div>
+      </div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">演讲提纲</div>
+      <ul class="ol-list" id="olList"></ul>
+      <input class="di" id="olInput" placeholder="输入题目，回车添加" />
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">热词 / 专有名词</div>
+      <div class="dr" style="margin-bottom:8px">
+        <span style="font-size:0.78rem;color:var(--gray-500)" id="projLabel"></span>
+        <input class="di" id="newProjInput" placeholder="新项目" style="width:100px;margin:0;padding:6px 10px" />
+        <button class="dbs" id="addProjBtn">+</button>
+      </div>
+      <div class="hw-t" id="hwTags"></div>
+      <div class="dr">
+        <input class="di" id="hwInput" placeholder="输入专有名词" style="flex:1;margin:0" />
+        <button class="dbs" id="addHWBtn">+</button>
+      </div>
+      <div class="dh">格式：词 或 错误词=正确词</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">知识库</div>
+      <textarea class="dt" id="knowledgeArea" placeholder="粘贴知识库内容..."></textarea>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">方案管理</div>
+      <div class="dr" style="margin-bottom:8px">
+        <input class="di" id="schemaName" placeholder="方案名称" style="flex:1;margin:0" />
+        <button class="db" id="saveSchemaBtn">保存方案</button>
+      </div>
+      <div id="schemaList" style="margin-bottom:8px"></div>
+      <div class="dh">方案保存提纲、热词、知识库配置到 localStorage</div>
+    </div>
+    <div class="drw-s">
+      <div class="drw-l">导出文档</div>
+      <div class="dr" style="gap:8px">
+        <button class="db" id="exportMDBtn2">导出 Markdown</button>
+        <button class="db" id="exportHTMLBtn2">导出 HTML 文档</button>
+      </div>
+      <div class="dh">包含标题、演讲转写、AI 生成内容的完整文档</div>
+    </div>
+  </div>
+</div>
+
+<!-- 知识点讲解浮窗 -->
+<div class="lecture-overlay" id="lectureOverlay">
+  <div class="lecture-modal">
+    <div class="lecture-tag">KNOWLEDGE LECTURE</div>
+    <div class="lecture-title">知识点讲解</div>
+    <div class="lecture-hint">输入一个知识点或课文，AI 自动生成完整讲课课件并播放</div>
+    <input class="lecture-input" id="lectureInput" placeholder="例如：牛顿第二定律、《岳阳楼记》、二次函数图像、光合作用..." autocomplete="off" />
+    <div class="lecture-presets">
+      <span class="lecture-preset" data-topic="语文老师讲《岳阳楼记》">语文 · 岳阳楼记</span>
+      <span class="lecture-preset" data-topic="物理老师讲牛顿第二定律">物理 · 牛顿第二定律</span>
+      <span class="lecture-preset" data-topic="数学老师讲二次函数图像">数学 · 二次函数</span>
+      <span class="lecture-preset" data-topic="生物老师讲光合作用">生物 · 光合作用</span>
+      <span class="lecture-preset" data-topic="化学老师讲元素周期表">化学 · 元素周期表</span>
+      <span class="lecture-preset" data-topic="历史老师讲鸦片战争">历史 · 鸦片战争</span>
+    </div>
+    <div class="lecture-actions">
+      <button class="lecture-btn lecture-btn-cancel" id="lectureCancel">取消</button>
+      <button class="lecture-btn lecture-btn-go" id="lectureGo">开始讲解</button>
+    </div>
+    <div class="lecture-progress" id="lectureProgress" style="display:none">
+      <div class="lecture-stage-row">
+        <div class="lecture-stage-label" id="lectureStageLabel">准备中</div>
+        <div class="lecture-stage-meta" id="lectureStageMeta">0 字</div>
+      </div>
+      <div class="lecture-bar"><div class="lecture-bar-fill" id="lectureBarFill"></div></div>
+      <div class="lecture-dots" id="lectureDots"></div>
+      <div class="lecture-log" id="lectureLog"></div>
+      <div class="lecture-preview" id="lectureProgressText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 梗图墙 Gallery -->
+<div class="gallery-overlay" id="galleryOverlay">
+  <button class="gallery-close" id="galleryClose">&times;</button>
+  <div class="gallery-header">
+    <div class="gallery-title">金句梗图墙</div>
+    <div class="gallery-sub">GOLDEN QUOTES &amp; MEMES</div>
+  </div>
+  <div class="gallery-grid" id="galleryGrid"></div>
+</div>
+
+<!-- 播放控制条悬停唤醒区 -->
+<div class="playback-hover-zone" id="playbackHoverZone"></div>
+<!-- 播放控制条 -->
+<div class="playback-bar" id="playbackBar">
+  <button class="pb-btn" id="pbPrev" title="上一段">&#9664;</button>
+  <button class="pb-btn" id="pbToggle" title="暂停/继续">&#10074;&#10074;</button>
+  <button class="pb-btn" id="pbNext" title="下一段">&#9654;</button>
+  <button class="pb-btn" id="pbStop" title="停止" style="color:#c87a5a">&#9632;</button>
+  <div class="pb-progress" id="pbProgress">
+    <div class="pb-progress-fill" id="pbFill"></div>
+    <div class="pb-progress-dots" id="pbDots"></div>
+  </div>
+  <span class="pb-info" id="pbInfo">0 / 0</span>
+  <span class="pb-state" id="pbState">IDLE</span>
+</div>
+
+<!-- 幻灯片播放 -->
+<div class="slideshow-modal" id="slideshowModal">
+  <button class="ss-close" id="ssClose">&times;</button>
+  <button class="ss-nav prev" id="ssNavPrev">&larr;</button>
+  <button class="ss-nav next" id="ssNavNext">&rarr;</button>
+  <div class="ss-content">
+    <img class="ss-image" id="ssImage" src="" alt="" />
+    <div class="ss-text">
+      <div class="ss-quote" id="ssQuote"></div>
+      <div class="ss-transcript" id="ssTranscript"></div>
+    </div>
+  </div>
+  <div class="ss-counter" id="ssCounter"></div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
