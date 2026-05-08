@@ -87,6 +87,14 @@
     .steward-feed-item.kind-user    { border-left-color: #888; align-self: flex-end; max-width: 520px; }
     .steward-feed-item.kind-echo    { border-left-color: #bbb; }
     .steward-feed-item.kind-info    { border-left-color: #82b8c8; }
+    .steward-feed-item.kind-reply   { border-left-color: #c8a882; background: #fbf8f4; }
+    .steward-feed-item.kind-error   { border-left-color: #c87a5a; background: #fbf3ee; color: #7a3a2e; }
+    .steward-feed-item.kind-typing  { border-left-color: #c8a882; background: #fbf8f4; opacity: 0.85; }
+    .typing-dots { display: inline-flex; gap: 4px; vertical-align: middle; }
+    .typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: #c8a882; animation: typingPulse 1.2s infinite; }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingPulse { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
     .steward-feed-item .feed-meta {
       display: flex; gap: 12px; font-size: 0.66rem; letter-spacing: 0.2em;
       color: #888; text-transform: uppercase; margin-bottom: 6px;

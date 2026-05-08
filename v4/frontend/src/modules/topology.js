@@ -545,8 +545,9 @@ export function init() {
   });
 
   // V4 高级模式：开关或系统模式切换时同步 topoArea 可见性
-  on('state:advancedMode', () => _syncTopoAreaForChat());
-  on('state:systemMode', () => _syncTopoAreaForChat());
+  // 用微任务延后到 toolbar.setSystemMode 的同步 DOM 操作之后，避免被它覆盖移除 visible 类
+  on('state:advancedMode', () => setTimeout(_syncTopoAreaForChat, 0));
+  on('state:systemMode', () => setTimeout(_syncTopoAreaForChat, 0));
 
   // V4 高级模式：注入样式 + 节点点击委托（仅在 advancedMode + chat 下激活）
   _injectAdvancedStyles();

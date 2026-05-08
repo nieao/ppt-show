@@ -21,6 +21,8 @@ from pathlib import Path
 
 from flask import Blueprint, Response, jsonify, request
 
+from services.llm_client import llm_call
+
 bp_steward = Blueprint("steward", __name__)
 
 # === 数据存储 ===
@@ -163,6 +165,147 @@ def del_trigger(tid: str):
     return jsonify({"ok": True, "removed": before - len(data["triggers"])})
 
 
+# === LLM Agent 回话（真接 Claude CLI） ===
+
+_AGENT_SYSTEM = """你是用户的私人项目管家 Agent，名叫"管家"。
+你能看到用户当前管理的项目列表和最近的对话历史。
+
+回话规则（严格遵守）：
+1. 回答 30-150 字以内，简洁、自然、口语化，绝不啰嗦
+2. 当回答涉及某个项目时，用「项目名」格式提及（中文方括号），系统会自动高亮对应卡片
+3. 如果用户问"今天该看什么"、"有什么进展"等开放问题，主动从项目列表挑 1-3 个聊
+4. 如果用户输入是闲聊，可以闲聊回应，但带回项目话题更好
+5. 输出纯中文，不用 markdown / emoji / 任何符号 / 编号
+6. 第一人称用"我"，称呼用户用"你"，关系是助手而非长辈
+"""
+
+
+def _agent_user_prompt(user_text: str) -> str:
+    """构建 LLM user prompt，注入项目列表 + 最近对话"""
+    data = _load()
+    projects = data.get("projects", [])
+    events = data.get("events_log", [])[-6:]
+
+    proj_block = "[项目列表]"
+    if projects:
+        for i, p in enumerate(projects, 1):
+            line = f"\n{i}. 「{p['name']}」"
+            if p.get("description"):
+                line += f" — {p['description']}"
+            if p.get("last_mentioned_at"):
+                line += f"（上次提及 {p['last_mentioned_at']}）"
+            proj_block += line
+    else:
+        proj_block += "\n（用户还没有添加任何项目）"
+
+    hist_block = "[最近对话]"
+    if events:
+        for e in events:
+            kind = e.get("kind", "info")
+            tag = "我" if kind not in ("user",) else "你"
+            txt = (e.get("text") or "").strip()
+            if txt:
+                hist_block += f"\n{tag}：{txt}"
+    else:
+        hist_block += "\n（这是第一轮对话）"
+
+    return f"{proj_block}\n\n{hist_block}\n\n[用户当前消息]\n{user_text}\n\n请按规则回话："
+
+
+def _detect_mentions(text: str, projects: list) -> list:
+    """从 Agent 回答中提取提及的项目名 → mentions"""
+    if not text or not projects:
+        return []
+    found = []
+    seen = set()
+    for p in projects:
+        name = p.get("name", "")
+        if not name:
+            continue
+        # 命中条件：「name」出现 / name 直接出现 / name 主要部分出现（≥3 字）
+        if (
+            f"「{name}」" in text
+            or f"《{name}》" in text
+            or (len(name) >= 2 and name in text)
+        ):
+            if p["id"] not in seen:
+                seen.add(p["id"])
+                found.append({"id": p["id"], "name": name})
+    return found
+
+
+@bp_steward.route("/steward/chat", methods=["POST"])
+def chat():
+    """V4 主动管家：用户 → Agent (Claude CLI) → SSE 推回"""
+    body = request.json or {}
+    user_text = (body.get("text") or "").strip()
+    if not user_text:
+        return jsonify({"error": "text required"}), 400
+    user_text = user_text[:1000]
+    provider = body.get("provider") or "claude-cli"
+
+    now_ts = datetime.now().isoformat(timespec="seconds")
+
+    # 先把"用户消息"也写进 events_log（让 Agent 下次有上下文，但不重复 broadcast）
+    data = _load()
+    user_event = {
+        "type": "message",
+        "ts": now_ts,
+        "text": user_text,
+        "kind": "user",
+        "mentions": [],
+    }
+    data.setdefault("events_log", []).append(user_event)
+    data["events_log"] = data["events_log"][-50:]
+    _save(data)
+
+    # 调 LLM
+    try:
+        reply = llm_call(
+            _AGENT_SYSTEM,
+            _agent_user_prompt(user_text),
+            provider=provider,
+            timeout=60,
+            max_tokens=400,
+            temperature=0.7,
+        )
+    except Exception as e:
+        err_event = {
+            "type": "message",
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "text": f"（管家此刻不在状态：{e}）",
+            "kind": "error",
+            "mentions": [],
+        }
+        _broadcast(err_event)
+        return jsonify({"error": str(e)}), 500
+
+    reply = (reply or "").strip()
+    if not reply:
+        reply = "（管家没说话…）"
+
+    mentions = _detect_mentions(reply, _load().get("projects", []))
+    # 标记 last_mentioned_at
+    if mentions:
+        d = _load()
+        ts2 = datetime.now().isoformat(timespec="seconds")
+        for p in d.get("projects", []):
+            for m in mentions:
+                if p["id"] == m["id"]:
+                    p["last_mentioned_at"] = ts2
+        _save(d)
+
+    event = {
+        "type": "message",
+        "ts": datetime.now().isoformat(timespec="seconds"),
+        "text": reply,
+        "kind": "reply",
+        "mentions": mentions,
+    }
+    _broadcast(event)
+    return jsonify({"ok": True, "event": event})
+
+
 # === 主动 poke ===
 @bp_steward.route("/steward/poke", methods=["POST"])
 def poke():
@@ -220,28 +363,46 @@ _scheduler = None
 
 
 def _fire_morning():
-    """默认每日 09:00 触发: 列出今天该看的 1-3 个项目"""
+    """默认每日 09:00 触发: 让 Claude 生成早安话术，挑 1-3 个最久未提及的项目"""
     data = _load()
     projects = data.get("projects", [])
     now_ts = datetime.now().isoformat(timespec="seconds")
     if not projects:
-        text = "早安。当前还没有任何项目，要不要先在右上角抽屉里加一个？"
+        text = "早安。当前还没有任何项目，要不要先在左侧加一个？"
         mentions: list = []
     else:
-        # 按 created_at 排序取最新 3 个,后续可换成"最久未提及"策略
-        picks = sorted(
-            projects,
-            key=lambda p: p.get("last_mentioned_at") or "",
-        )[:3]
-        names = "、".join(f"「{p['name']}」" for p in picks)
-        text = f"早安。今天可以看看这几个项目：{names}。需要详情就点对应卡片。"
+        # 按"最久未提及"挑 3 个
+        picks = sorted(projects, key=lambda p: p.get("last_mentioned_at") or "")[:3]
         mentions = [{"id": p["id"], "name": p["name"]} for p in picks]
+
+        # 让 Claude 写早安（接不通时降级为模板）
+        proj_lines = "\n".join(
+            f"- 「{p['name']}」 {p.get('description','')}".strip()
+            for p in picks
+        )
+        try:
+            text = llm_call(
+                "你是用户的项目管家。早晨打招呼并提醒今天该看哪些项目。"
+                "回话 50-120 字，温暖自然，纯中文，不用 markdown / emoji / 编号。"
+                "必须用「项目名」格式提及每个项目以便系统高亮卡片。",
+                f"现在是早上，给我一段早安播报，提醒以下 {len(picks)} 个项目：\n{proj_lines}",
+                provider="claude-cli",
+                timeout=60,
+                max_tokens=300,
+                temperature=0.8,
+            ).strip()
+        except Exception as e:
+            print(f"[steward] 早安 LLM 调用失败，降级模板: {e}")
+            names = "、".join(f"「{p['name']}」" for p in picks)
+            text = f"早安。今天可以看看这几个项目：{names}。"
+
         # 标记 last_mentioned_at
         for p in projects:
             for m in mentions:
                 if p["id"] == m["id"]:
                     p["last_mentioned_at"] = now_ts
         _save(data)
+
     event = {
         "type": "message",
         "ts": now_ts,

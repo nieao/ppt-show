@@ -175,7 +175,7 @@ function disconnectSSE() {
 async function sendMessage(text) {
   text = (text || '').trim();
   if (!text) return;
-  // 先本地 echo 用户输入
+  // 本地立刻显示用户气泡
   appendFeedItem({
     type: 'message',
     ts: new Date().toISOString(),
@@ -183,18 +183,36 @@ async function sendMessage(text) {
     text,
     mentions: [],
   });
-  // MVP: 直接走 poke 让管家 echo 一句; 后续可接 LLM
+  // 显示"管家正在输入..."占位
+  const list = document.getElementById('stewardFeedList');
+  let typingEl = null;
+  if (list) {
+    typingEl = document.createElement('div');
+    typingEl.className = 'steward-feed-item kind-typing';
+    typingEl.innerHTML = `
+      <div class="feed-meta"><span class="feed-ts">…</span><span class="feed-kind">typing</span></div>
+      <div class="feed-text"><span class="typing-dots"><span></span><span></span><span></span></span></div>
+    `;
+    list.appendChild(typingEl);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  // 调后端 /steward/chat (真接 Claude CLI)
   try {
-    await fetch('/steward/poke', {
+    const res = await fetch('/steward/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: '收到：' + text + ' （MVP 占位回复，后续接 LLM）',
-        kind: 'echo',
-      }),
+      body: JSON.stringify({ text, provider: 'claude-cli' }),
     });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      console.warn('[管家] /steward/chat 非 200:', res.status, j);
+    }
+    // 实际回复通过 SSE 推回，这里不需要做 appendFeedItem
   } catch (e) {
     console.error('[管家] 发送失败:', e);
+  } finally {
+    if (typingEl && typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
   }
 }
 
