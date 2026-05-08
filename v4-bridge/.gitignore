@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# 临时
+*.log
+.screenshots/
+_e2e_*.cjs
+_verify_*.cjs
+_inspect_*.cjs
+.last_*.json
+
+# 用户数据(可选 commit)
+# data/ability_real.json   ← 真实成员库不入库

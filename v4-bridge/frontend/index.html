@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>桥接管家 · 老板说一句 → 员工拿一摞</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700&family=Noto+Sans+SC:wght@300;400;500&family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────── 三主题 CSS Variables ─────────────────────────── */
+:root[data-theme="arch"] {
+  --bg: #fafafa; --card: #fff; --text: #1a1a1a; --dim: #555; --faint: #888; --line: #e8e8e8;
+  --accent: #c8a882; --accent-bg: #f5f0eb; --accent-strong: #b59770;
+  --font-display: 'Noto Serif SC', Georgia, serif;
+  --font-text: 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --radius: 0;
+}
+:root[data-theme="term"] {
+  --bg: #06060d; --card: #11112a; --text: #d8e6e8; --dim: #7a8a92; --faint: #475260; --line: #262640;
+  --accent: #00ff88; --accent-bg: rgba(0,255,136,0.08); --accent-strong: #00cc6e;
+  --font-display: 'JetBrains Mono', Consolas, monospace;
+  --font-text: 'JetBrains Mono', Consolas, monospace;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --radius: 0;
+}
+:root[data-theme="split"] {
+  --bg: #f0ede5; --card: #fff; --text: #2a2520; --dim: #6b5d4f; --faint: #a89b88; --line: #d4cdb8;
+  --accent: #8b6f4e; --accent-bg: #f5ebd9; --accent-strong: #6b522f;
+  --font-display: 'Noto Serif SC', Georgia, serif;
+  --font-text: 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --radius: 0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-text);transition:background 0.4s ease,color 0.4s ease;line-height:1.6}
+
+/* ─────────────────────────── 主题切换器 ─────────────────────────── */
+.theme-switch{position:fixed;top:24px;right:24px;display:flex;gap:8px;z-index:100;
+  padding:8px 12px;background:var(--card);border:1px solid var(--line)}
+.theme-switch button{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);
+  background:transparent;cursor:pointer;padding:0;transition:all 0.3s ease}
+.theme-switch button[data-t="arch"]{border-color:#c8a882}
+.theme-switch button[data-t="term"]{border-color:#00ff88}
+.theme-switch button[data-t="split"]{border-color:#8b6f4e}
+.theme-switch button.active{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.theme-switch span{font-family:var(--font-mono);font-size:9px;letter-spacing:0.2em;
+  color:var(--faint);margin-right:6px;align-self:center}
+
+/* ─────────────────────────── 通用布局（arch / term）─────────────────────────── */
+.layout{max-width:1100px;margin:0 auto;padding:80px 40px}
+.title-row h1{font-family:var(--font-display);font-size:clamp(32px,5vw,52px);
+  letter-spacing:0.02em;line-height:1.1;margin:0 0 12px}
+.title-row p{color:var(--dim);font-size:0.9rem;margin:0 0 48px}
+.title-row .meta{display:flex;gap:16px;font-family:var(--font-mono);font-size:11px;
+  letter-spacing:0.2em;color:var(--faint);text-transform:uppercase;margin-bottom:48px}
+.title-row .meta b{color:var(--accent)}
+
+/* ─────────────────────────── 输入区 ─────────────────────────── */
+.input-area{margin-bottom:40px}
+.input-area textarea{width:100%;min-height:90px;padding:16px;
+  border:1px solid var(--line);background:var(--card);color:var(--text);
+  font-family:var(--font-text);font-size:0.95rem;resize:vertical;outline:none;
+  transition:border 0.3s ease;border-radius:var(--radius)}
+.input-area textarea:focus{border-color:var(--accent)}
+.input-area .ctrl-row{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.input-area .hint{font-size:0.75rem;color:var(--faint);font-family:var(--font-mono)}
+.input-area .btn{padding:11px 28px;background:var(--accent);color:var(--bg);
+  border:1px solid var(--accent);cursor:pointer;font-size:0.85rem;letter-spacing:0.18em;
+  font-family:var(--font-mono);transition:all 0.3s ease;border-radius:var(--radius)}
+.input-area .btn:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+.input-area .btn:disabled{opacity:0.5;cursor:wait}
+
+/* ─────────────────────────── 输出区 ─────────────────────────── */
+.brief{padding:18px 22px;background:var(--accent-bg);border-left:3px solid var(--accent);
+  margin-bottom:28px;border-radius:var(--radius)}
+.brief .label{font-size:0.66rem;letter-spacing:0.35em;color:var(--accent);margin-bottom:6px;
+  font-family:var(--font-mono);text-transform:uppercase}
+.brief .text{font-family:var(--font-display);font-size:1.15rem;color:var(--text)}
+.brief .intent{margin-top:8px;font-size:0.86rem;color:var(--dim)}
+
+.cards{display:flex;flex-direction:column;gap:14px}
+.card-item{padding:20px 24px;border:1px solid var(--line);background:var(--card);
+  border-left:3px solid var(--accent);border-radius:var(--radius);
+  transition:all 0.4s cubic-bezier(0.22,1,0.36,1)}
+.card-item:hover{transform:translateY(-2px);border-left-width:5px}
+.card-item .meta{display:flex;gap:14px;font-family:var(--font-mono);font-size:11px;
+  letter-spacing:0.2em;color:var(--faint);text-transform:uppercase;margin-bottom:10px}
+.card-item .meta .num{color:var(--accent);font-weight:700}
+.card-item .ttl{font-family:var(--font-display);font-size:1.1rem;margin-bottom:12px;
+  letter-spacing:0.02em;color:var(--text)}
+.card-item .must{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.card-item .must label{display:flex;gap:10px;font-size:0.9rem;cursor:pointer;color:var(--text)}
+.card-item .must input[type="checkbox"]{margin-top:5px}
+.card-item .hint{font-size:0.82rem;color:var(--dim);margin-bottom:6px;line-height:1.5}
+.card-item .gotcha{font-size:0.82rem;color:var(--accent);margin-bottom:12px;line-height:1.5;
+  padding:6px 10px;background:var(--accent-bg);border-radius:var(--radius)}
+.card-item .gotcha::before{content:"⚠ ";font-weight:700}
+.card-item .match-btn{padding:8px 18px;background:transparent;border:1px dashed var(--accent);
+  color:var(--accent);cursor:pointer;font-size:0.78rem;letter-spacing:0.15em;
+  font-family:var(--font-mono);transition:all 0.3s ease;border-radius:var(--radius)}
+.card-item .match-btn:hover{background:var(--accent-bg)}
+.card-item .match-result{margin-top:14px;display:flex;flex-direction:column;gap:12px}
+.ranked-item{padding:14px 18px;background:var(--accent-bg);border-radius:var(--radius)}
+.ranked-item .name{font-family:var(--font-display);font-size:1rem;color:var(--text);margin-bottom:4px}
+.ranked-item .name .score{color:var(--accent);font-family:var(--font-mono);font-size:0.85rem;margin-left:8px}
+.ranked-item .why{font-size:0.82rem;color:var(--dim);margin-bottom:8px}
+.ranked-item .custom{padding:10px 12px;background:var(--card);border-left:2px solid var(--accent);
+  font-size:0.88rem;color:var(--text);line-height:1.6}
+
+.empty,.loading{padding:60px 0;text-align:center;color:var(--dim);font-size:0.9rem}
+.loading{color:var(--accent)}
+.loading .dots span{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);
+  margin:0 2px;animation:dotPulse 1.2s infinite}
+.loading .dots span:nth-child(2){animation-delay:0.2s}
+.loading .dots span:nth-child(3){animation-delay:0.4s}
+@keyframes dotPulse{0%,60%,100%{opacity:0.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+/* ─────────────────────────── term 主题特殊样式 ─────────────────────────── */
+[data-theme="term"] body{
+  background-image:repeating-linear-gradient(180deg,transparent 0,transparent 2px,rgba(255,255,255,0.02) 3px,transparent 4px);
+}
+[data-theme="term"] .input-area textarea{background:var(--card);
+  caret-color:var(--accent);box-shadow:inset 0 0 0 1px transparent}
+[data-theme="term"] .input-area .btn{background:transparent;color:var(--accent);
+  text-shadow:0 0 8px var(--accent)}
+[data-theme="term"] .input-area .btn::before{content:"$ "}
+[data-theme="term"] .input-area .btn:hover{background:var(--accent-bg)}
+[data-theme="term"] .card-item .ttl::before{content:"▸ ";color:var(--accent)}
+[data-theme="term"] .card-item{box-shadow:0 0 0 1px rgba(0,255,136,0.15)}
+[data-theme="term"] .brief{box-shadow:0 0 12px rgba(0,255,136,0.15)}
+[data-theme="term"] h1{text-shadow:0 0 12px rgba(0,255,136,0.4)}
+[data-theme="term"] .cursor{display:inline-block;width:0.6ch;height:1em;background:var(--accent);
+  margin-left:4px;animation:blink 1.1s infinite;vertical-align:middle}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0.2}}
+
+/* ─────────────────────────── split 主题双列 ─────────────────────────── */
+[data-theme="split"] .layout{max-width:none;margin:0;padding:0;display:grid;
+  grid-template-columns:1fr 1.2fr;min-height:100vh;gap:0}
+[data-theme="split"] .layout > .panel{padding:80px 56px;overflow-y:auto;max-height:100vh}
+[data-theme="split"] .layout > .panel:first-child{
+  border-right:1px solid var(--line);background:var(--card);position:sticky;top:0}
+[data-theme="split"] .layout > .panel:last-child{background:var(--bg)}
+[data-theme="split"] .input-area{margin-bottom:0}
+
+/* arch / term 不分栏，把 panel 收成普通 div */
+[data-theme="arch"] .panel,[data-theme="term"] .panel{padding:0;max-height:none}
+
+/* 响应式 */
+@media (max-width:900px){
+  [data-theme="split"] .layout{grid-template-columns:1fr}
+  [data-theme="split"] .layout > .panel:first-child{position:static;border-right:none;
+    border-bottom:1px solid var(--line)}
+  .layout{padding:60px 24px}
+}
+</style>
+</head>
+<body>
+
+<div class="theme-switch">
+  <span>THEME</span>
+  <button data-t="arch" title="建筑极简（默认）"></button>
+  <button data-t="term" title="终端 / 命令行"></button>
+  <button data-t="split" title="圣画双列"></button>
+</div>
+
+<div class="layout">
+  <div class="panel input-panel">
+    <div class="title-row">
+      <h1>桥接管家<span class="cursor"></span></h1>
+      <p>把老板的「你看着办」翻成员工的「明确清单」</p>
+      <div class="meta">
+        <span><b>0</b> 卡片</span>
+        <span>·</span>
+        <span>端口 <b>8298</b> / <b>5373</b></span>
+        <span>·</span>
+        <span>独立模块 v0.1</span>
+      </div>
+    </div>
+    <div class="input-area">
+      <textarea id="bossInput" placeholder="老板原话:&#10;例: 给客户做个感谢页&#10;例: 把上次那个流程图改下，给运营看&#10;例: 周五前要个汇报材料"></textarea>
+      <div class="ctrl-row">
+        <span class="hint">Ctrl/⌘ + Enter 快捷展开</span>
+        <button class="btn" id="expandBtn">展开任务</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel output-panel">
+    <div id="briefArea"></div>
+    <div class="cards" id="cardsArea">
+      <div class="empty">等待老板输入…</div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
