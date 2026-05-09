@@ -36,7 +36,7 @@ async function expandTask() {
   const btn = document.getElementById('expandBtn');
 
   briefArea.innerHTML = '';
-  cardsArea.innerHTML = loadingHTML('找方向中（约 10-25 秒）');
+  cardsArea.innerHTML = loadingHTML('找方向中（30 秒 - 2 分钟，Claude 思考时间因指令复杂度而异）');
   if (btn) { btn.disabled = true; btn.textContent = '思考中…'; }
 
   try {
@@ -118,7 +118,7 @@ async function pickDirection(idx) {
 
   const briefArea = document.getElementById('briefArea');
   const cardsArea = document.getElementById('cardsArea');
-  cardsArea.innerHTML = loadingHTML('展开任务卡中（10-25 秒）');
+  cardsArea.innerHTML = loadingHTML('展开任务卡中（30 秒 - 2 分钟）');
 
   briefArea.innerHTML = `
     <div class="brief">

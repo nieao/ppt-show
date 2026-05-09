@@ -31,7 +31,7 @@ CLAUDE_CMD = "claude.cmd"
 CLAUDE_MODEL = "sonnet"
 
 
-def claude_call(system: str, user: str, timeout: int = 90) -> str:
+def claude_call(system: str, user: str, timeout: int = 180) -> str:
     """直调 Claude CLI subprocess (独立模块,不依赖 v4 services)"""
     cmd = [CLAUDE_CMD, "-p", "--model", CLAUDE_MODEL, "--output-format", "text"]
     if system:
@@ -196,7 +196,7 @@ def expand():
         + "4. 不要自创字段（如 `form` / `tagline` / `style_hint` / `tech` / `share_method` / `not_for` / `effort`）。"
     )
     try:
-        raw = claude_call(_EXPAND_SYSTEM, user_prompt, timeout=90)
+        raw = claude_call(_EXPAND_SYSTEM, user_prompt, timeout=180)
     except subprocess.TimeoutExpired:
         return jsonify({"error": "Claude 超时，试试更短指令"}), 504
     except Exception as e:
@@ -393,7 +393,7 @@ def refine():
         "把任务列表放到 `cards` 数组里，每张卡的勾选项放到 `must` 数组里。"
     )
     try:
-        raw = claude_call(_REFINE_SYSTEM, user_prompt, timeout=90)
+        raw = claude_call(_REFINE_SYSTEM, user_prompt, timeout=180)
     except subprocess.TimeoutExpired:
         return jsonify({"error": "Claude 超时"}), 504
     except Exception as e:
