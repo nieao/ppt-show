@@ -1,0 +1,15 @@
+# 测试生成的产物
+*.wav
+!sample_transcript.json
+*.diarization.json
+*.merged.json
+*.merged.txt
+
+# 真实音频不入库（隐私）
+recordings/
+*.mp3
+*.m4a
+*.flac
+
+# pyannote 模型缓存（应在 ~/.cache/huggingface/）
+.cache/

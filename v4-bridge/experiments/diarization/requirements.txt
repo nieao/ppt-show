@@ -1,0 +1,9 @@
+# 路线 A：pyannote.audio（本地、开源）
+# 注意：torch 安装包 ~800MB，第一次跑模型还会下载 ~1GB 到 ~/.cache/huggingface/
+pyannote.audio>=3.1.0
+torch>=2.0.0
+torchaudio>=2.0.0
+soundfile>=0.12.0
+
+# 路线 B：Deepgram（云端，可选）
+# deepgram-sdk>=3.0.0
