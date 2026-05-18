@@ -1,28 +1,25 @@
-# PPT Show V3 后端依赖
-# pip install -r requirements.txt
+# PPT Show V3 core backend dependencies
+# Install with: python -m pip install -r requirements.txt
 
-# Web 框架
+# Web framework
 flask>=3.0
 flask-cors>=4.0
 
-# 配置
+# Configuration and HTTP helpers
 pyyaml>=6.0
+requests>=2.31
 
-# TTS 引擎
+# Default TTS path and audio helpers
 edge-tts>=6.1
 soundfile>=0.12
 numpy>=1.24
 scipy>=1.10
 
-# 机器学习基础（VibeVoice/Qwen 需要）
-torch>=2.0
-transformers>=4.51
-
-# VibeVoice（从 GitHub 源码安装，不在 pypi）
-# pip install git+https://github.com/microsoft/VibeVoice.git
-
-# ASR（可选，SenseVoice 需要）
-# funasr>=1.0
-
-# 工具
-requests>=2.31
+# Optional local model dependencies:
+#   VibeVoice / Qwen TTS / Qwen ASR may require torch, torchaudio,
+#   transformers, huggingface_hub, and provider-specific packages.
+#   Install these only when enabling local model features.
+#
+# Examples:
+#   python -m pip install torch torchaudio transformers huggingface_hub
+#   python -m pip install git+https://github.com/microsoft/VibeVoice.git
