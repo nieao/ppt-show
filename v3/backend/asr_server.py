@@ -1,113 +1,163 @@
 """
-Qwen3-ASR 语音识别服务（增强版）
-- Silero VAD 语音活动检测（借鉴 RealtimeSTT 双层 VAD）
-- 支持直接接收 WAV（跳过 ffmpeg，借鉴百聆低延迟方案）
-- 保留旧 webm 接口向后兼容
+PPT Show V3 - optional ASR service.
+
+The ASR stack is useful, but it depends on heavyweight local models and GPU/runtime
+packages. Public users should be able to start the rest of PPT Show even when ASR is
+not configured, so this service degrades cleanly and exposes health details instead
+of crashing on import or startup.
 """
+from __future__ import annotations
+
 import io
 import os
-import time
-import struct
 import subprocess
-import torch
-import torchaudio
+import tempfile
+import time
+from pathlib import Path
+
 import numpy as np
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 
-app = Flask(__name__, static_folder=".", static_url_path="")
+try:
+    import torch
+except Exception as exc:  # pragma: no cover - depends on local runtime
+    torch = None
+    TORCH_IMPORT_ERROR = exc
+else:
+    TORCH_IMPORT_ERROR = None
+
+try:
+    import torchaudio
+except Exception as exc:  # pragma: no cover - depends on local runtime
+    torchaudio = None
+    TORCHAUDIO_IMPORT_ERROR = exc
+else:
+    TORCHAUDIO_IMPORT_ERROR = None
+
+app = Flask(__name__)
 CORS(app)
 
-# 全局模型实例
 model = None
+model_error = None
 vad_model = None
+vad_error = None
 get_speech_ts = None
-# 热词表（专有名词纠正）
-hotwords = {}  # {"语音可能识别成的词": "正确的词"}
+hotwords = {}
+_asr_engine = "qwen"
+_vibevoice_asr = None
 
 
-def load_model():
-    """加载 Qwen3-ASR 模型"""
-    global model
-    MODEL_NAME = "Qwen/Qwen3-ASR-0.6B"
-    print(f"正在加载 {MODEL_NAME} 模型...")
-    t0 = time.time()
-    from qwen_asr import Qwen3ASRModel
-    model = Qwen3ASRModel.from_pretrained(
-        MODEL_NAME,
-        dtype=torch.float16,
-        device_map="cuda:0"
-    )
-    print(f"ASR 模型加载完成，耗时 {time.time()-t0:.1f}s")
+def _runtime_ready_for_qwen() -> tuple[bool, str]:
+    if torch is None:
+        return False, f"torch import failed: {TORCH_IMPORT_ERROR}"
+    if torchaudio is None:
+        return False, f"torchaudio import failed: {TORCHAUDIO_IMPORT_ERROR}"
+    return True, "ok"
 
 
-def load_vad():
-    """加载 Silero VAD 模型（借鉴 RealtimeSTT）"""
-    global vad_model, get_speech_ts
-    print("正在加载 Silero VAD...")
-    t0 = time.time()
+def load_model() -> bool:
+    """Load Qwen3-ASR if available. Never raise during service startup."""
+    global model, model_error
+    if model is not None:
+        return True
+
+    ok, reason = _runtime_ready_for_qwen()
+    if not ok:
+        model_error = reason
+        print(f"[ASR] Qwen ASR unavailable: {reason}")
+        return False
+
+    model_name = "Qwen/Qwen3-ASR-0.6B"
+    print(f"[ASR] Loading {model_name}...")
+    started = time.time()
+    try:
+        from qwen_asr import Qwen3ASRModel
+
+        model = Qwen3ASRModel.from_pretrained(
+            model_name,
+            dtype=torch.float16,
+            device_map="cuda:0" if torch.cuda.is_available() else "cpu",
+        )
+        model_error = None
+        print(f"[ASR] Model loaded in {time.time() - started:.1f}s")
+        return True
+    except Exception as exc:  # pragma: no cover - model/runtime dependent
+        model = None
+        model_error = str(exc)
+        print(f"[ASR] Qwen ASR load failed: {exc}")
+        return False
+
+
+def load_vad() -> bool:
+    """Load Silero VAD if possible. Failure is non-fatal."""
+    global vad_model, vad_error, get_speech_ts
+    if vad_model is not None:
+        return True
+    if torch is None:
+        vad_error = f"torch import failed: {TORCH_IMPORT_ERROR}"
+        print(f"[ASR] VAD unavailable: {vad_error}")
+        return False
+
     try:
         vad_model, utils = torch.hub.load(
-            'snakers4/silero-vad', 'silero_vad',
-            trust_repo=True, force_reload=False
+            "snakers4/silero-vad",
+            "silero_vad",
+            trust_repo=True,
+            force_reload=False,
         )
-        get_speech_ts = utils[0]  # get_speech_timestamps
-        print(f"Silero VAD 加载完成，耗时 {time.time()-t0:.1f}s")
-    except Exception as e:
-        print(f"Silero VAD 加载失败（将使用纯 ASR 模式）: {e}")
+        get_speech_ts = utils[0]
+        vad_error = None
+        print("[ASR] Silero VAD loaded")
+        return True
+    except Exception as exc:  # pragma: no cover - network/runtime dependent
+        vad_model = None
+        get_speech_ts = None
+        vad_error = str(exc)
+        print(f"[ASR] Silero VAD load failed; continuing without VAD: {exc}")
+        return False
 
 
 def check_speech_vad(waveform, sr=16000):
-    """用 Silero VAD 检测音频是否包含语音
-    返回: (has_speech, speech_ratio)
-    """
-    if vad_model is None:
+    if vad_model is None or get_speech_ts is None:
         return True, 1.0
-
     try:
-        # Silero VAD 需要 CPU 上的 float32 tensor
-        if waveform.dim() > 1:
-            wav = waveform[0]
-        else:
-            wav = waveform
+        wav = waveform[0] if waveform.dim() > 1 else waveform
         wav = wav.float().cpu()
-
         speech_ts = get_speech_ts(
-            wav, vad_model,
+            wav,
+            vad_model,
             sampling_rate=sr,
-            threshold=0.3,          # 语音检测阈值（借鉴 RealtimeSTT 默认值）
+            threshold=0.3,
             min_speech_duration_ms=250,
             min_silence_duration_ms=100,
         )
-
         if not speech_ts:
             return False, 0.0
-
-        # 计算语音占比
         total_samples = len(wav)
-        speech_samples = sum(ts['end'] - ts['start'] for ts in speech_ts)
-        ratio = speech_samples / total_samples if total_samples > 0 else 0.0
-        return True, ratio
-    except Exception as e:
-        print(f"VAD 检测异常: {e}")
-        return True, 1.0  # 异常时不拦截
+        speech_samples = sum(ts["end"] - ts["start"] for ts in speech_ts)
+        return True, speech_samples / total_samples if total_samples else 0.0
+    except Exception as exc:
+        print(f"[ASR] VAD check failed; allowing audio through: {exc}")
+        return True, 1.0
 
 
 def parse_wav_bytes(data):
-    """解析 WAV 字节为 torch tensor（16kHz mono）"""
-    buf = io.BytesIO(data)
-    waveform, sr = torchaudio.load(buf)
+    if torchaudio is None:
+        raise RuntimeError(f"torchaudio is not available: {TORCHAUDIO_IMPORT_ERROR}")
+    waveform, sr = torchaudio.load(io.BytesIO(data))
     if sr != 16000:
         waveform = torchaudio.functional.resample(waveform, sr, 16000)
     if waveform.shape[0] > 1:
         waveform = waveform.mean(dim=0, keepdim=True)
-    return waveform  # shape: (1, samples)
+    return waveform
 
 
 def run_asr(wav_path, context=""):
-    """运行 ASR 识别并应用热词"""
-    all_context = context + " " + " ".join(hotwords.values()) if hotwords else context
+    if model is None and not load_model():
+        raise RuntimeError(f"ASR model is not available: {model_error}")
 
+    all_context = context + " " + " ".join(hotwords.values()) if hotwords else context
     result = model.transcribe(wav_path, context=all_context.strip())
 
     if isinstance(result, list):
@@ -117,137 +167,125 @@ def run_asr(wav_path, context=""):
     else:
         text = str(result)
 
-    # 应用热词替换
     for wrong, correct in hotwords.items():
         text = text.replace(wrong, correct)
-
     return text
 
 
 @app.route("/")
 def index():
-    return "ASR 服务运行中。前端已迁移到 v2/frontend/，请通过前端开发服务器访问", 200
+    return jsonify({
+        "service": "PPT Show V3 ASR Server",
+        "status": "ok",
+        "health": "/health",
+        "frontend": "http://localhost:5173",
+    })
+
 
 @app.route("/full")
 def full():
-    return "前端已迁移到 v2/frontend/，请通过前端开发服务器访问", 302
+    return jsonify({"redirect": "http://localhost:5173"}), 302
+
 
 @app.route("/teleprompter")
 def teleprompter():
-    return "前端已迁移到 v2/frontend/，请通过前端开发服务器访问", 302
+    return jsonify({"redirect": "http://localhost:5173"}), 302
 
 
 @app.route("/transcribe_wav", methods=["POST"])
 def transcribe_wav():
-    """接收 WAV 音频直接识别（无需 ffmpeg）
-    借鉴百聆的低延迟方案：前端直出 WAV，跳过格式转换
-    """
-    if model is None:
-        return jsonify({"error": "模型未加载"}), 503
-
     audio_data = request.data
     if not audio_data or len(audio_data) < 44:
         return jsonify({"error": "未收到有效音频"}), 400
 
     try:
         waveform = parse_wav_bytes(audio_data)
-    except Exception as e:
-        return jsonify({"error": f"WAV 解析失败: {e}"}), 400
+    except Exception as exc:
+        return jsonify({"error": f"WAV 解析失败: {exc}"}), 400
 
-    # 音频太短（< 0.3s）直接跳过
     duration_s = waveform.shape[1] / 16000
     if duration_s < 0.3:
         return jsonify({"text": "", "time_ms": 0, "vad": False, "reason": "too_short"})
 
-    # Silero VAD 检测（借鉴 RealtimeSTT 的双层验证）
     has_speech, speech_ratio = check_speech_vad(waveform)
     if not has_speech:
         return jsonify({"text": "", "time_ms": 0, "vad": False, "reason": "no_speech"})
 
-    # 保存临时 WAV 供 ASR 使用
-    tmp_path = "temp_audio_direct.wav"
-    torchaudio.save(tmp_path, waveform, 16000)
+    if torchaudio is None:
+        return jsonify({"error": f"torchaudio is not available: {TORCHAUDIO_IMPORT_ERROR}"}), 503
 
     context = request.args.get("context", "")
-    t0 = time.time()
+    started = time.time()
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        tmp_path = tmp.name
     try:
+        torchaudio.save(tmp_path, waveform, 16000)
         text = run_asr(tmp_path, context)
-        elapsed = time.time() - t0
         return jsonify({
             "text": text,
-            "time_ms": round(elapsed * 1000),
+            "time_ms": round((time.time() - started) * 1000),
             "vad": True,
             "speech_ratio": round(speech_ratio, 2),
             "duration_s": round(duration_s, 2),
         })
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 503
+    finally:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
 
 
 @app.route("/transcribe", methods=["POST"])
 def transcribe():
-    """接收 webm 音频文件并识别（旧接口，向后兼容）"""
-    if model is None:
-        return jsonify({"error": "模型未加载"}), 503
-
     audio_file = request.files.get("audio")
     if not audio_file:
         return jsonify({"error": "未收到音频"}), 400
 
-    tmp_webm = "temp_audio.webm"
-    tmp_path = "temp_audio.wav"
-    audio_file.save(tmp_webm)
+    with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as webm:
+        tmp_webm = webm.name
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as wav:
+        tmp_wav = wav.name
 
     try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", tmp_webm, "-ar", "16000", "-ac", "1", tmp_path],
-            capture_output=True, timeout=10
+        audio_file.save(tmp_webm)
+        proc = subprocess.run(
+            ["ffmpeg", "-y", "-i", tmp_webm, "-ar", "16000", "-ac", "1", tmp_wav],
+            capture_output=True,
+            timeout=15,
         )
-    except Exception as e:
-        return jsonify({"error": f"音频转换失败: {e}"}), 500
+        if proc.returncode != 0 or not Path(tmp_wav).exists():
+            stderr = proc.stderr.decode("utf-8", errors="replace") if proc.stderr else ""
+            return jsonify({"error": f"音频转换失败: {stderr[:500]}"}), 500
 
-    if not os.path.exists(tmp_path):
-        return jsonify({"error": "音频转换失败"}), 500
-
-    # VAD 检测
-    try:
-        waveform = torchaudio.load(tmp_path)[0]
-        has_speech, _ = check_speech_vad(waveform)
-        if not has_speech:
-            return jsonify({"text": "", "time_ms": 0, "vad": False})
-    except Exception:
-        pass  # VAD 失败不阻断
-
-    context = request.form.get("context", "")
-    t0 = time.time()
-    try:
-        text = run_asr(tmp_path, context)
-        elapsed = time.time() - t0
-        return jsonify({
-            "text": text,
-            "time_ms": round(elapsed * 1000),
-        })
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        text = run_asr(tmp_wav, request.form.get("context", ""))
+        return jsonify({"text": text})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 503
+    finally:
+        for path in (tmp_webm, tmp_wav):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 @app.route("/hotwords", methods=["GET", "POST", "DELETE"])
 def manage_hotwords():
-    """热词管理：专有名词纠正"""
     global hotwords
     if request.method == "GET":
         return jsonify(hotwords)
-    elif request.method == "POST":
+    if request.method == "POST":
         data = request.json or {}
         if "words" in data:
-            for w in data["words"]:
-                hotwords[w] = w
+            for word in data["words"]:
+                hotwords[word] = word
         else:
             hotwords.update(data)
         return jsonify({"status": "ok", "hotwords": hotwords})
-    elif request.method == "DELETE":
-        hotwords = {}
-        return jsonify({"status": "ok", "hotwords": hotwords})
+    hotwords = {}
+    return jsonify({"status": "ok", "hotwords": hotwords})
 
 
 @app.route("/health")
@@ -259,48 +297,45 @@ def health():
         "status": "ok",
         "asr_engine": _asr_engine,
         "qwen_loaded": model is not None,
-        "vibevoice_asr": vv_status,
+        "qwen_error": model_error,
         "vad_loaded": vad_model is not None,
+        "vad_error": vad_error,
+        "torch_available": torch is not None,
+        "torchaudio_available": torchaudio is not None,
+        "vibevoice_asr": vv_status,
     })
 
 
-# ===== ASR 引擎切换（V3 新增）=====
-_asr_engine = "qwen"  # 默认引擎
-_vibevoice_asr = None  # 懒加载
-
-
 def _get_vibevoice_asr():
-    """懒加载 VibeVoice-ASR 引擎"""
     global _vibevoice_asr
     if _vibevoice_asr is not None:
         return _vibevoice_asr
     try:
         import sys
-        from pathlib import Path
         sys.path.insert(0, str(Path(__file__).parent))
         from engines.vibevoice_asr_engine import VibeVoiceASREngine
-        # 读取配置
+
         sys.path.insert(0, str(Path(__file__).parent.parent))
         from config.config_loader import get_config_dict
+
         cfg = get_config_dict().get("asr", {}).get("vibevoice", {})
         _vibevoice_asr = VibeVoiceASREngine(cfg)
         return _vibevoice_asr
-    except Exception as e:
-        print(f"[ASR] VibeVoice-ASR 初始化失败: {e}")
+    except Exception as exc:
+        print(f"[ASR] VibeVoice-ASR init failed: {exc}")
         return None
 
 
 @app.route("/asr/engine", methods=["POST"])
 def set_asr_engine():
-    """切换 ASR 引擎（运行时）
-
-    POST /asr/engine {"engine": "qwen" | "vibevoice"}
-    """
     global _asr_engine
     data = request.json or {}
     engine = data.get("engine", "qwen")
     if engine not in ("qwen", "vibevoice"):
         return jsonify({"error": "engine 必须是 qwen 或 vibevoice"}), 400
+
+    if engine == "qwen" and model is None and not load_model():
+        return jsonify({"error": "Qwen ASR 不可用", "detail": model_error}), 503
 
     if engine == "vibevoice":
         vv = _get_vibevoice_asr()
@@ -316,12 +351,11 @@ def set_asr_engine():
 
 @app.route("/asr/engines")
 def list_asr_engines():
-    """列出可用 ASR 引擎"""
     vv = _get_vibevoice_asr()
     return jsonify({
         "current": _asr_engine,
         "engines": {
-            "qwen": {"available": model is not None, "model": "Qwen3-ASR-0.6B"},
+            "qwen": {"available": model is not None, "model": "Qwen3-ASR-0.6B", "error": model_error},
             "vibevoice": {
                 "available": vv.is_available() if vv else False,
                 "model": "VibeVoice-ASR-7B",
@@ -334,8 +368,7 @@ def list_asr_engines():
 if __name__ == "__main__":
     load_vad()
     load_model()
-    print("\n服务启动: http://localhost:8099")
+    print("\nPPT Show V3 ASR 服务启动: http://localhost:8099")
     print(f"ASR 引擎: {_asr_engine} (可通过 POST /asr/engine 切换)")
-    print("支持引擎: qwen (Qwen3-ASR-0.6B) | vibevoice (VibeVoice-ASR-7B)")
-    print("增强功能: Silero VAD + 直接 WAV 识别\n")
+    print("如果 qwen_loaded=false，请先安装模型依赖或继续只使用讲解/朗读主链路。\n")
     app.run(host="0.0.0.0", port=8099, debug=False)
