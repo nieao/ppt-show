@@ -1,12 +1,12 @@
 {
-  "name": "ppt-show-v2",
-  "version": "2.0.0",
+  "name": "ppt-show-v3",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview --host"
   },
   "devDependencies": {
     "vite": "^6.3.1"
