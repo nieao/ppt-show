@@ -94,14 +94,47 @@ def check_speech_vad(waveform, sr=16000):
 
 
 def parse_wav_bytes(data):
-    """解析 WAV 字节为 torch tensor（16kHz mono）"""
+    """解析 WAV 字节为 torch tensor（16kHz mono）。
+
+    2026-07 修复：torchaudio 2.10 起 load() 依赖 torchcodec（Windows 上
+    ffmpeg essentials 构建无共享 DLL，torchcodec 装不上），导致接口 400。
+    改为先用标准库 wave 解析 PCM WAV（客户端都发 16k/16bit），
+    失败再回退 torchaudio.load（老环境仍兼容）。
+    """
+    import wave as _wave
     buf = io.BytesIO(data)
-    waveform, sr = torchaudio.load(buf)
+    try:
+        with _wave.open(buf, "rb") as wf:
+            sr = wf.getframerate()
+            ch = wf.getnchannels()
+            sw = wf.getsampwidth()
+            frames = wf.readframes(wf.getnframes())
+        if sw != 2:
+            raise ValueError(f"仅支持 16bit PCM WAV，收到 sampwidth={sw}")
+        arr = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+        if ch > 1:
+            arr = arr.reshape(-1, ch).mean(axis=1)
+        waveform = torch.from_numpy(arr.copy()).unsqueeze(0)
+    except Exception:
+        # 非 PCM WAV（如浮点/压缩编码）→ 回退 torchaudio
+        buf.seek(0)
+        waveform, sr = torchaudio.load(buf)
+        if waveform.shape[0] > 1:
+            waveform = waveform.mean(dim=0, keepdim=True)
     if sr != 16000:
         waveform = torchaudio.functional.resample(waveform, sr, 16000)
-    if waveform.shape[0] > 1:
-        waveform = waveform.mean(dim=0, keepdim=True)
     return waveform  # shape: (1, samples)
+
+
+def save_wav_pcm16(path, waveform, sr=16000):
+    """用标准库 wave 写 16bit PCM WAV（绕开 torchaudio.save 的 torchcodec 依赖）"""
+    import wave as _wave
+    arr = (waveform.squeeze(0).clamp(-1.0, 1.0).cpu().numpy() * 32767.0).astype(np.int16)
+    with _wave.open(path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(arr.tobytes())
 
 
 def run_asr(wav_path, context=""):
@@ -164,9 +197,9 @@ def transcribe_wav():
     if not has_speech:
         return jsonify({"text": "", "time_ms": 0, "vad": False, "reason": "no_speech"})
 
-    # 保存临时 WAV 供 ASR 使用
+    # 保存临时 WAV 供 ASR 使用（standard wave 写盘，避开 torchaudio.save 的 torchcodec 依赖）
     tmp_path = "temp_audio_direct.wav"
-    torchaudio.save(tmp_path, waveform, 16000)
+    save_wav_pcm16(tmp_path, waveform, 16000)
 
     context = request.args.get("context", "")
     t0 = time.time()
