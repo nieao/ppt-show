@@ -120,6 +120,7 @@ class QwenTTSEngine(TTSEngine):
         text: str,
         voice: Optional[str] = None,
         speed: float = 1.0,
+        seed: Optional[int] = None,
     ) -> TTSResult:
         if not self.is_available():
             raise RuntimeError(f"Qwen3-TTS 不可用: {self._error}")
@@ -130,14 +131,22 @@ class QwenTTSEngine(TTSEngine):
 
         self._wait_comfyui()
         speaker = self._resolve_voice(voice)
+        # 锁普通话：language="Auto" 会随机路由到 beijing_dialect/sichuan_dialect 造成"随机方言"，
+        # 显式固定 chinese 治本。可用 config qwen_language 覆盖。
+        language = self.config.get("qwen_language", "chinese")
 
         t0 = time.time()
         with self._gpu_lock:
             try:
+                # 控种子(可复现)：同 seed+文本+音色+语言 → 同一段音频，杜绝随机性
+                if seed is not None:
+                    torch.manual_seed(int(seed))
+                    if torch.cuda.is_available():
+                        torch.cuda.manual_seed_all(int(seed))
                 wavs, sr = self._model.generate_custom_voice(
                     text=text,
                     speaker=speaker,
-                    language="Auto",
+                    language=language,
                 )
                 audio = wavs[0]
                 if isinstance(audio, torch.Tensor):

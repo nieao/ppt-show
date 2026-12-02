@@ -100,6 +100,7 @@ class TTSRouter:
         engine: Optional[str] = None,
         voice: Optional[str] = None,
         speed: float = 1.0,
+        seed: Optional[int] = None,
     ) -> TTSResult:
         """合成语音，自动路由 + 降级
 
@@ -132,7 +133,11 @@ class TTSRouter:
                     last_error = f"{eng_name} 不可用: {eng.last_error()}"
                     logger.info("跳过 %s: %s", eng_name, last_error)
                     continue
-                result = eng.synthesize(text, voice=voice, speed=speed)
+                # seed 仅 qwen 引擎支持(控种子复现)，其余引擎不传避免 TypeError
+                if seed is not None and getattr(eng, "name", "") == "qwen":
+                    result = eng.synthesize(text, voice=voice, speed=speed, seed=int(seed))
+                else:
+                    result = eng.synthesize(text, voice=voice, speed=speed)
                 return result
             except Exception as e:
                 last_error = f"{eng_name} 失败: {e}"

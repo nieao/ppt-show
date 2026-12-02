@@ -74,6 +74,71 @@
   </div>
 </div>
 
+<!-- 听众透镜（右上角独立小栏，toolbar 左侧） -->
+<div class="listener-bar" id="listenerBar">
+  <button class="listener-btn" id="listenerBtn" title="选择听众，让 AI 为这位听众优化补充内容">
+    <span class="listener-dot"></span>
+    <span class="listener-label">听者</span>
+    <span class="listener-name" id="listenerName">默认</span>
+    <span class="listener-caret">▾</span>
+  </button>
+  <div class="listener-menu" id="listenerMenu">
+    <button class="listener-item active" data-listener="">
+      <span class="li-name">默认</span>
+      <span class="li-desc">不启用透镜，标准输出</span>
+    </button>
+    <button class="listener-item" data-listener="tech">
+      <span class="li-name">技术人</span>
+      <span class="li-desc">实现机制 / 数字 / 攻击面</span>
+    </button>
+    <button class="listener-item" data-listener="humanities">
+      <span class="li-name">文科人</span>
+      <span class="li-desc">故事 / 历史类比 / 受益者</span>
+    </button>
+    <button class="listener-item" data-listener="investor">
+      <span class="li-name">投资人</span>
+      <span class="li-desc">市场规模 / 对标 / 商业模式</span>
+    </button>
+    <div class="listener-divider"></div>
+    <div class="listener-tongpin" id="listenerTongpin">
+      <div class="li-name" style="margin-bottom:4px">同频画像（真人 8 层）</div>
+      <input class="li-tongpin-input" id="tongpinSessInput" placeholder="粘贴 sess_xxx ID" />
+      <div class="li-tongpin-row">
+        <button class="li-tongpin-side active" data-side="mine">本人 mine</button>
+        <button class="li-tongpin-side" data-side="theirs">对方 theirs</button>
+      </div>
+      <button class="li-tongpin-apply" id="tongpinApplyBtn">使用此画像</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lens Cards 面板（点击右上角 Cards 按钮触发，覆盖式弹窗） -->
+<button class="lens-cards-trigger" id="lensCardsTrigger" title="为当前听者生成 3 角度卡片：他会问/担心/共鸣">
+  <span>Cards</span>
+</button>
+<div class="lens-cards-overlay" id="lensCardsOverlay">
+  <div class="lens-cards-panel">
+    <div class="lens-cards-header">
+      <div class="lens-cards-title">
+        <span class="lens-cards-eyebrow">为</span>
+        <span class="lens-cards-name" id="lensCardsName">—</span>
+        <span class="lens-cards-eyebrow">而读</span>
+      </div>
+      <button class="lens-cards-close" id="lensCardsClose">×</button>
+    </div>
+    <div class="lens-cards-body" id="lensCardsBody">
+      <div class="lens-card" data-kind="loading">
+        <div class="lens-card-tag">…</div>
+        <div class="lens-card-title">生成中</div>
+        <div class="lens-card-content">claude sonnet 一次跑 3 张卡，约 60-160 秒。请稍候。</div>
+      </div>
+    </div>
+    <div class="lens-cards-foot">
+      <span id="lensCardsFootText">基于当前演讲题目和最近转写</span>
+    </div>
+  </div>
+</div>
+
 <!-- 设置图标（右上角唯一入口） -->
 <div class="toolbar">
   <button class="toolbar-icon" id="toolbarIcon">

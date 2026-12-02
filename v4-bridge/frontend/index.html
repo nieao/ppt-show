@@ -70,6 +70,47 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--font-text);tr
 .input-area .btn:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
 .input-area .btn:disabled{opacity:0.5;cursor:wait}
 
+/* ─────────────────────────── 麦克风按钮（ASR）─────────────────────────── */
+.mic-btn{padding:10px 16px;background:transparent;border:1px solid var(--line);
+  color:var(--dim);cursor:pointer;font-size:0.78rem;letter-spacing:0.12em;
+  font-family:var(--font-mono);transition:all 0.3s ease;border-radius:var(--radius);
+  display:inline-flex;align-items:center;gap:6px;margin-right:10px}
+.mic-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mic-btn[data-listening="1"]{border-color:var(--accent);color:var(--accent);
+  background:var(--accent-bg);animation:micPulse 1.6s ease-in-out infinite}
+.mic-btn .mic-dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.mic-btn[data-listening="1"] .mic-dot{background:#e74c3c;box-shadow:0 0 8px #e74c3c}
+@keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(231,76,60,0.35)}50%{box-shadow:0 0 0 6px rgba(231,76,60,0)}}
+.input-area textarea[data-listening="1"]{border-color:var(--accent);
+  box-shadow:0 0 0 2px var(--accent-bg)}
+.asr-tip{font-size:0.7rem;color:var(--accent);font-family:var(--font-mono);
+  letter-spacing:0.1em;margin-left:8px;display:none}
+.asr-tip[data-on="1"]{display:inline}
+
+/* ─────────────────────────── 朗读按钮（TTS）─────────────────────────── */
+.tts-btn{background:transparent;border:1px solid var(--line);color:var(--dim);
+  width:28px;height:28px;cursor:pointer;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:13px;transition:all 0.3s ease;padding:0;line-height:1}
+.tts-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.tts-btn[data-playing="1"]{border-color:var(--accent);color:var(--accent);
+  background:var(--accent-bg);animation:ttsPulse 1.4s ease-in-out infinite}
+@keyframes ttsPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+.tts-bar{display:flex;gap:10px;align-items:center;margin-bottom:18px;
+  padding:8px 14px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);font-size:0.75rem;color:var(--dim);
+  font-family:var(--font-mono);letter-spacing:0.1em}
+.tts-bar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.tts-bar input[type="checkbox"]{cursor:pointer}
+.tts-bar .stop-all{margin-left:auto;padding:4px 10px;background:transparent;
+  border:1px solid var(--line);color:var(--dim);cursor:pointer;
+  font-family:var(--font-mono);font-size:0.7rem;border-radius:var(--radius)}
+.tts-bar .stop-all:hover{border-color:var(--accent);color:var(--accent)}
+
+.card-item .ttl{display:flex;align-items:center;gap:10px}
+.card-item .ttl .tts-btn{flex-shrink:0}
+
 /* ─────────────────────────── 输出区 ─────────────────────────── */
 .brief{padding:18px 22px;background:var(--accent-bg);border-left:3px solid var(--accent);
   margin-bottom:28px;border-radius:var(--radius)}
@@ -101,7 +142,8 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--font-text);tr
 .card-item .match-btn:hover{background:var(--accent-bg)}
 .card-item .match-result{margin-top:14px;display:flex;flex-direction:column;gap:12px}
 .ranked-item{padding:14px 18px;background:var(--accent-bg);border-radius:var(--radius)}
-.ranked-item .name{font-family:var(--font-display);font-size:1rem;color:var(--text);margin-bottom:4px}
+.ranked-item .name{font-family:var(--font-display);font-size:1rem;color:var(--text);margin-bottom:4px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ranked-item .name .score{color:var(--accent);font-family:var(--font-mono);font-size:0.85rem;margin-left:8px}
 .ranked-item .why{font-size:0.82rem;color:var(--dim);margin-bottom:8px}
 .ranked-item .custom{padding:10px 12px;background:var(--card);border-left:2px solid var(--accent);
@@ -177,11 +219,23 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--font-text);tr
       </div>
     </div>
     <div class="input-area">
-      <textarea id="bossInput" placeholder="老板原话:&#10;例: 给客户做个感谢页&#10;例: 把上次那个流程图改下，给运营看&#10;例: 周五前要个汇报材料"></textarea>
+      <textarea id="bossInput" placeholder="老板原话:&#10;例: 给客户做个感谢页&#10;例: 把上次那个流程图改下，给运营看&#10;例: 周五前要个汇报材料&#10;&#10;不想打字？点左下角 🎤 直接说"></textarea>
       <div class="ctrl-row">
-        <span class="hint">Ctrl/⌘ + Enter 快捷展开</span>
+        <div>
+          <button class="mic-btn" id="micBtn" title="按一下开始说话，再按一下停止">
+            <span class="mic-dot"></span>
+            <span id="micLabel">🎤 说</span>
+          </button>
+          <span class="asr-tip" id="asrTip">听着呢…</span>
+          <span class="hint" id="ctrlHint">Ctrl/⌘ + Enter 快捷展开</span>
+        </div>
         <button class="btn" id="expandBtn">展开任务</button>
       </div>
+    </div>
+    <div class="tts-bar" id="ttsBar" style="margin-top:18px">
+      <label><input type="checkbox" id="ttsAuto"> 自动朗读结果</label>
+      <label><input type="checkbox" id="ttsFast" checked> 快语速</label>
+      <button class="stop-all" id="ttsStop">停止朗读</button>
     </div>
   </div>
   <div class="panel output-panel">

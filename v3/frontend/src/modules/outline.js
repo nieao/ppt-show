@@ -349,4 +349,11 @@ export function init() {
   });
   on('outline:prev', () => prevOutline());
   on('outline:next', () => nextOutline());
+
+  // 用户点击「朗读：开」按钮 → 立刻朗读当前页
+  on('tts:enabled', ({ index }) => {
+    const idx = typeof index === 'number' ? index : (getState('outlineIndex') >= 0 ? getState('outlineIndex') : 0);
+    console.log(`[outline] 收到 tts:enabled，朗读第 ${idx} 页`);
+    autoSpeakSlide(idx);
+  });
 }

@@ -13,15 +13,18 @@ import { init as initTts } from './modules/tts.js';
 import { init as initPlayback } from './modules/playback.js';
 import { init as initTopicExpand } from './modules/topic-expand.js';
 import { init as initToolbar } from './modules/toolbar.js';
+import { init as initListener } from './modules/listener.js';
 import { init as initTopology } from './modules/topology.js';
 import { init as initRemote } from './modules/remote.js';
 import { init as initBook } from './modules/book.js';
 import { init as initDrawer } from './modules/drawer.js';
 import { init as initLecture } from './modules/lecture.js';
+import { init as initLensCards } from './modules/lens-cards.js';
 
 // 按依赖顺序初始化
 // 1. 基础模块（无依赖）
 initToolbar();    // 模式切换、工具栏
+initListener();   // 听众透镜
 initOutline();    // 大纲管理
 initRecorder();   // 录音 + ASR
 initTts();        // TTS 语音
@@ -37,6 +40,7 @@ initTopicExpand(); // 话题展开
 initBook();        // 书籍导入
 initDrawer();      // 设置抽屉
 initLecture();     // 知识点讲解浮窗
+initLensCards();   // Lens Cards 多角度卡片（阶段 3）
 
 // 4. 通信模块（最后初始化）
 initRemote();      // 远控 SSE + 弹幕

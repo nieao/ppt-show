@@ -74,6 +74,11 @@ def tts():
         speed = float(data.get("speed", 1.0))
     except (TypeError, ValueError):
         speed = 1.0
+    seed = data.get("seed")
+    try:
+        seed = int(seed) if seed is not None else None
+    except (TypeError, ValueError):
+        seed = None
 
     if not text:
         return jsonify({"error": "缺少文本字段 text"}), 400
@@ -83,7 +88,7 @@ def tts():
         text = text[:max_len]
 
     try:
-        result = _router.synthesize(text, engine=engine, voice=voice, speed=speed)
+        result = _router.synthesize(text, engine=engine, voice=voice, speed=speed, seed=seed)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     except RuntimeError as e:

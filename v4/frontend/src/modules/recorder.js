@@ -379,6 +379,15 @@ export function init() {
       if (!getState('asrEnabled')) return; // ASR 未开启，忽略点击
       if (!recording) startRec(); else stopRec();
     });
+    // 默认 ASR 关，录音按钮暗化
+    rBtn.style.opacity = '0.25';
+    rBtn.style.pointerEvents = 'none';
+  }
+
+  // 绑定「识别」开关按钮（之前漏绑，导致按钮点了无反应）
+  const asrBtn = document.getElementById('asrBtn');
+  if (asrBtn) {
+    asrBtn.addEventListener('click', toggleASR);
   }
 
   // 监听外部添加字幕（兼容 string 或 {text}）

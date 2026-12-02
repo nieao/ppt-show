@@ -7,9 +7,28 @@ import subprocess
 from flask import Blueprint, request, jsonify, Response, stream_with_context
 
 from services.llm_client import llm_call, CLAUDE_CMD, CLAUDE_MODEL
-from services.prompts import TONE_PROMPTS, CHAT_SYS, teacher_sys
+from services.prompts import TONE_PROMPTS, CHAT_SYS, teacher_sys, audience_lens, load_listener_profile
+from services.tongpin_profile_loader import load_tongpin_profile
 from services.utils import parse_llm_json
 from services.stream_generators import generate_local_stream, generate_cloud_stream, make_sse_response
+
+
+def _resolve_listener_profile(listener_id: str):
+    """
+    解析 listener_id 拿到 audience_lens 入参 dict。
+      - 'tongpin:sess_XXX:side' → 加载同频真实画像（阶段 2 接入）
+      - 'tech' / 'humanities' / 'investor' → demo 静态画像（阶段 1 已有）
+      - '' / 未知 → None（向后兼容，走原 TONE_PROMPTS）
+    """
+    if not listener_id:
+        return None
+    if listener_id.startswith("tongpin:"):
+        parts = listener_id.split(":", 2)
+        if len(parts) != 3:
+            return None
+        _, sess_id, side = parts
+        return load_tongpin_profile(sess_id, side)
+    return load_listener_profile(listener_id)
 
 bp_generate = Blueprint("generate", __name__)
 
@@ -25,18 +44,36 @@ def generate():
     provider = data.get("provider", "local")
     level = max(1, min(7, data.get("level", 4)))
     system_mode = data.get("system_mode", "speech")
+    listener_id = data.get("listener_id", "")  # 听众透镜（可选）
+    focus_tag = (data.get("focus_tag") or "").strip()[:80]  # 拓扑图焦点节点（可选）
 
     if not transcript and not title:
         return jsonify({"error": "缺少题目或语音内容"}), 400
 
-    # 根据系统模式选择提示词
-    if system_mode == "teacher" and tone.startswith("teach_"):
-        system_prompt = teacher_sys(tone, level)
+    # 听众透镜：启用时完全替换 system_prompt + 用极简 user_prompt
+    # 不启用时走原 TONE_PROMPTS + 原 user_prompt（向后兼容，无 listener_id 行为不变）
+    # listener_id 支持两种：'tech/humanities/investor' (demo) 或 'tongpin:sess_XXX:side' (阶段 2)
+    listener_profile = _resolve_listener_profile(listener_id)
+    lens_prompt = audience_lens(listener_profile, tone)
+    if lens_prompt:
+        system_prompt = lens_prompt
+        # lens 启用时 user 只送原始数据，所有指令在 system 里
+        knowledge_part = f"\n\n【背景知识】：\n{knowledge[:2000]}" if knowledge else ""
+        user_prompt = f"【演讲题目】：{title}\n【演讲内容】：{transcript}{knowledge_part}"
     else:
-        system_prompt = TONE_PROMPTS.get(tone, TONE_PROMPTS["pro"])
+        if system_mode == "teacher" and tone.startswith("teach_"):
+            system_prompt = teacher_sys(tone, level)
+        else:
+            system_prompt = TONE_PROMPTS.get(tone, TONE_PROMPTS["pro"])
+        user_prompt = _build_user_prompt(system_mode, tone, title, transcript, knowledge)
 
-    # 构建 user_prompt
-    user_prompt = _build_user_prompt(system_mode, tone, title, transcript, knowledge)
+    # 拓扑图焦点：把 tag 作为延伸方向追加到 user_prompt 末尾（向后兼容，空则不影响）
+    if focus_tag:
+        user_prompt = (
+            f"{user_prompt}\n\n"
+            f"【焦点方向】用户在拓扑图上点击了节点『{focus_tag}』。"
+            f"请将后续内容沿这个方向延伸——围绕『{focus_tag}』展开补充。"
+        )
 
     # 短输出模式
     max_chars = None
@@ -142,17 +179,21 @@ def golden_quote():
 【AI补充内容】：{content[:1500]}
 
 任务1：提取一句最精彩的金句（10-30字），有力、有洞察、让人印象深刻。
-任务2：基于金句含义，用英文描述一幅画面，用于AI生图。
-严格要求：
-- 只描述白色线条在纯黑背景上的画面
-- 禁止出现任何颜色词（no red, blue, green, golden, glowing, colorful, vibrant 等）
-- 只能用 white lines, white strokes, white silhouette 等白色描述
-- 禁止出现文字、字母、符号、数字
-- 描述人物的轮廓、动作姿态、场景构图
-- 画面简洁，用隐喻或幽默场景表达观点
+任务2：基于演讲内容，用英文描述一幅 **具体的画面**，用于 AI 生图。
+
+严格要求（违反任何一条都算失败重写）：
+- 画面主体必须是一个**具体的人物或场景**，必须能从【演讲转写】或【AI补充内容】里直接找到对应的故事/例子/角色
+  例：演讲讲"道歉" → 画面是"a woman bowing her head, holding a letter, sitting at a small table, soft regretful expression"
+  例：演讲讲"创业失败" → 画面是"a man standing alone in front of a closed shop, hands in pockets, head down"
+- **禁止抽象几何**：不能出现 abstract shapes / geometric forms / circles / squares / triangles / arrows / icons / logos / energy fields / glowing orbs / silhouettes only
+- **必须有人物**：full figure 或 portrait，要有清晰的姿势、动作、表情、手势——不能只有轮廓
+- **必须有环境**：人物身处的场景元素（桌子、窗户、街道、椅子、门、信件、镜子等），让画面"讲一个故事"
+- 只描述白色线条在纯黑背景上的手绘画面（white chalk lines on black, hand-drawn sketch）
+- 禁止任何颜色词（no red/blue/green/golden/glowing/colorful/vibrant）
+- 禁止文字字母符号数字（no text/letters/numbers）
 
 请严格按以下JSON格式输出，不要有其他内容：
-{{"quote": "中文金句", "prompt": "white line art on black background, ...具体场景描述..."}}"""
+{{"quote": "中文金句", "prompt": "hand-drawn white chalk on black, [具体的人物 + 姿态 + 表情 + 环境道具], ..."}}"""
 
     try:
         text = llm_call("你是金句提取和图片描述专家。只输出JSON。金句必须是纯中文，禁止任何符号图标emoji。", user_prompt, max_tokens=400, temperature=0.8)
@@ -228,6 +269,107 @@ JSON格式：
         return jsonify({"error": err or "解析失败", "raw": text}), 500
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@bp_generate.route("/generate_lens_cards", methods=["POST"])
+def generate_lens_cards():
+    """
+    阶段 3 · lens 多角度卡片
+    输入：title + transcript + listener_id（必须）
+    输出：{for_listener, q, c, r} 三张卡片，强制 LLM 在 lens 和 topic 之间架桥
+
+    每张卡都有双重硬约束：
+      - 必须引用演讲中的具体细节（数字/人名/场景）
+      - 必须体现该听者画像的某个具体特征
+    设计目的：突破 stage 2 paragraph 模式的桥接力天花板。
+    """
+    data = request.json or {}
+    title = data.get("title", "")
+    transcript = data.get("transcript", "")
+    listener_id = data.get("listener_id", "")
+
+    if not transcript:
+        return jsonify({"error": "缺少 transcript"}), 400
+    if not listener_id:
+        return jsonify({"error": "lens cards 必须指定 listener_id"}), 400
+
+    profile = _resolve_listener_profile(listener_id)
+    if not profile:
+        return jsonify({"error": f"未找到 listener: {listener_id}（mock 数据会被过滤）"}), 404
+
+    name = profile.get("display_name", "听众")
+    one_liner = profile.get("one_liner", "")
+    amplify = profile.get("amplify", "")
+    compress = profile.get("compress", "")
+    loves = "、".join((profile.get("communication_pref") or {}).get("loves", [])[:3])
+    interests = "、".join((profile.get("interests") or [])[:3])
+
+    system_prompt = (
+        "你是「lens 翻译器」——把演讲内容翻译成『当一个具体的人听到这段话，他会有什么反应』。\n"
+        "只输出严格 JSON，不要 markdown 围栏，不要任何解释。\n"
+        "JSON 字段值内禁止英文双引号，需要引用一律用「」或《》。\n"
+        "三张卡每张都必须满足双重约束（缺一不可）：\n"
+        "  约束 A — 必须引用演讲转写中的某个具体细节（数字/人名/场景/动作），不能脱开演讲泛泛而谈\n"
+        "  约束 B — 必须明显体现该听者的画像特征，普通人写不出来"
+    )
+
+    user_prompt = f"""【听者画像】
+名字：{name}
+一句话：{one_liner}
+最关心 / amplify：{amplify}
+反感 / compress：{compress}
+偏好表达：{loves}
+兴趣：{interests}
+
+【演讲题目】{title}
+【演讲转写】{transcript}
+
+请站在「{name}」刚听到这段话的瞬间，输出 3 张卡片：
+
+【卡 q · 他会问的一个问题】30-50 字
+要求：
+- 引用演讲中某个具体细节（如某个数字、某个人名、某个场景）
+- 反映他的核心关心点
+- 是真心的疑问，不要反问句
+
+【卡 c · 他会担心的一个副作用】40-60 字
+要求：
+- 普通听众听到这段话不会立刻想到、但他会
+- 与他的价值观连接（比如他反感的某种倾向）
+- 包含一个具体情境或比喻
+
+【卡 r · 他会共鸣的一个细节】40-60 字
+要求：
+- 抓住演讲中一个最容易被忽略的小细节（一个副词、一句举例、一个语气）
+- 说出"为什么这一句让他停一下"
+- 用第二人称对演讲者说话
+
+输出严格 JSON：
+{{"q": "...", "c": "...", "r": "..."}}"""
+
+    # 一次主调 + 失败一次重试（解析失败时附 raw 输出做更严格的 prompt）
+    last_raw = ""
+    last_err = ""
+    for attempt in range(2):
+        sp = system_prompt
+        up = user_prompt
+        if attempt == 1:
+            # 重试时强化 JSON 约束
+            sp += "\n\n上次解析失败，输出必须满足：① 第一个字符是 {，最后一个字符是 }；② 字符串值内绝不能有英文双引号 \"，只能用「」或《》；③ 不要 markdown 围栏不要任何引导句。"
+            up += f"\n\n上次的失败输出（仅供你避坑参考，请不要复述）：{last_raw[:200]}"
+        try:
+            text = llm_call(sp, up, max_tokens=800, timeout=300)
+            last_raw = text
+            parsed, err = parse_llm_json(text)
+            if parsed and "q" in parsed and "c" in parsed and "r" in parsed:
+                parsed["for_listener"] = name
+                parsed["_attempt"] = attempt + 1
+                return jsonify(parsed)
+            last_err = err or "缺少 q/c/r 字段"
+        except Exception as e:
+            last_err = str(e)
+
+    return jsonify({"error": last_err, "raw": last_raw[:500]}), 500
 
 
 @bp_generate.route("/expand_topic", methods=["POST"])

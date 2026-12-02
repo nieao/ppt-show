@@ -289,16 +289,49 @@ export function init() {
     if (data && data.text) highlightTopoByContent(data.text);
   });
 
-  // 监听大纲变化时刷新拓扑图（教师模式下）
+  // 监听大纲变化时刷新拓扑图（教师 / 对话 模式下）
   let topoRefreshTimer = null;
   on('state:outlineItems', () => {
-    if (getState('systemMode') === 'teacher' && getState('outlineItems').length > 0) {
+    const m = getState('systemMode');
+    if ((m === 'teacher' || m === 'chat') && getState('outlineItems').length > 0) {
       clearTimeout(topoRefreshTimer);
       topoRefreshTimer = setTimeout(() => {
-        if (getState('systemMode') === 'teacher') generateTopology();
+        const mm = getState('systemMode');
+        if (mm === 'teacher' || mm === 'chat') generateTopology();
       }, 1500);
     }
   });
+
+  // ===== 节点点击 → 焦点 + 呼吸 + 派 ai 生成事件 =====
+  const canvas = document.getElementById('topoCanvas');
+  if (canvas) {
+    canvas.addEventListener('click', (e) => {
+      const node = e.target.closest('.topo-node');
+      if (!node) return;
+      const nid = node.dataset.nodeId;
+      const topoData = getState('topoData');
+      if (!topoData || !topoData.nodes) return;
+      const meta = topoData.nodes.find(n => String(n.id) === String(nid));
+      if (!meta) return;
+
+      // 切换 focused 状态：再次点同一节点则取消
+      const cur = getState('topoFocusedNode');
+      const newFocus = (cur === nid) ? '' : nid;
+      setState('topoFocusedNode', newFocus, true);
+      setState('focusTag', newFocus ? meta.label : '', true);
+
+      // UI：清掉旧 focused，加新 focused
+      canvas.querySelectorAll('.topo-node.focused').forEach(el => el.classList.remove('focused'));
+      if (newFocus) node.classList.add('focused');
+
+      console.log(`[拓扑] 节点焦点 → ${newFocus ? meta.label : '(取消)'}`);
+
+      // 派事件给 ai-generator：用焦点 tag 重新生成补充内容
+      if (newFocus) {
+        emit('topology:nodeClicked', { nodeId: nid, label: meta.label });
+      }
+    });
+  }
 
   console.log('[topology] 模块初始化完成');
 }

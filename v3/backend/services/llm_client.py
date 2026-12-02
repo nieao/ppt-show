@@ -88,7 +88,12 @@ def llm_call(system_prompt, user_prompt, max_tokens=500, temperature=0.7, provid
 
 def _llm_call_claude_cli(system_prompt, user_prompt, timeout=120, model=None):
     """Claude CLI 调用（订阅版免 API Key）"""
-    cmd = [CLAUDE_CMD, "-p", "--model", model or CLAUDE_MODEL, "--output-format", "text"]
+    # --disallowed-tools 禁用内置工具，避免 claude 把 prompt 当 agent 任务
+    cmd = [
+        CLAUDE_CMD, "-p", "--model", model or CLAUDE_MODEL, "--output-format", "text",
+        "--disallowed-tools",
+        "Bash,Edit,Write,Read,Glob,Grep,Task,Agent,WebFetch,WebSearch,NotebookEdit,SlashCommand,TodoWrite",
+    ]
     if system_prompt:
         cmd.extend(["--system-prompt", system_prompt])
     proc = subprocess.run(cmd, input=user_prompt.encode("utf-8"),

@@ -103,5 +103,5 @@
   bottom: 24px; top: auto; height: 60vh;
 }
 
-/* ===== 播放控制条出现时，底部元素上移 ===== */
-.playback-bar.visible ~ .slide .page-nav { bottom: 68px; }
+/* ===== 播放控制条出现时，底部元素上移（含 28px 高度补偿） ===== */
+.playback-bar.visible ~ .slide .page-nav { bottom: 40px; }

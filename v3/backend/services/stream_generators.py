@@ -49,7 +49,13 @@ def generate_local_stream(system_prompt, user_prompt, max_chars=None):
 
 def generate_cloud_stream(system_prompt, user_prompt, max_chars=None):
     """云端 claude CLI 流式生成，返回 Flask Response"""
-    cmd = [CLAUDE_CMD, "-p", "--model", CLAUDE_MODEL, "--output-format", "text"]
+    # --disallowed-tools 禁用所有内置工具，让 claude CLI 纯文本输出
+    # 否则它会把 prompt 当 agent 任务，调用 Bash/Edit/Write 等工具
+    cmd = [
+        CLAUDE_CMD, "-p", "--model", CLAUDE_MODEL, "--output-format", "text",
+        "--disallowed-tools",
+        "Bash,Edit,Write,Read,Glob,Grep,Task,Agent,WebFetch,WebSearch,NotebookEdit,SlashCommand,TodoWrite",
+    ]
     if system_prompt:
         cmd.extend(["--system-prompt", system_prompt])
 

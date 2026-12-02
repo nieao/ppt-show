@@ -450,7 +450,7 @@ def match():
         "请匹配并输出 JSON。"
     )
     try:
-        raw = claude_call(_MATCH_SYSTEM, user_prompt, timeout=60)
+        raw = claude_call(_MATCH_SYSTEM, user_prompt, timeout=180)
     except subprocess.TimeoutExpired:
         return jsonify({"error": "Claude 超时"}), 504
     except Exception as e:
@@ -459,8 +459,80 @@ def match():
     parsed = parse_json_loose(raw)
     if not parsed:
         return jsonify({"error": "Claude 输出不是 JSON", "raw": raw[:500]}), 500
-    parsed.setdefault("ranked", [])
+
+    parsed["ranked"] = _normalize_match(parsed)
+    if not parsed["ranked"]:
+        parsed["_debug_raw"] = raw[:600]
     return jsonify(parsed)
+
+
+def _normalize_match(parsed: dict) -> list:
+    """把 Claude 各种花式输出统一成 [{member_id,name,score,why,custom_brief}, ...]"""
+    if not isinstance(parsed, dict):
+        return []
+
+    # 路径 A：标准 ranked / matches / recommendations / 中文 key
+    ranked = (
+        parsed.get("ranked")
+        or parsed.get("matches")
+        or parsed.get("recommendations")
+        or parsed.get("推荐")
+        or parsed.get("匹配")
+        or parsed.get("排序")
+    )
+
+    # 路径 B：单人 assigned_to / assignee 形式 — 转成单元素 ranked
+    if not ranked:
+        assigned = (
+            parsed.get("assigned_to")
+            or parsed.get("assignee")
+            or parsed.get("recommended")
+            or parsed.get("best_match")
+        )
+        if isinstance(assigned, dict):
+            reasons = parsed.get("match_reasons") or parsed.get("reasons") or []
+            why = reasons[0] if isinstance(reasons, list) and reasons else (
+                parsed.get("why") or parsed.get("reason") or ""
+            )
+            # custom_brief 可能在 recommended_brief 里
+            rb = parsed.get("recommended_brief") or parsed.get("custom_brief") or ""
+            if isinstance(rb, dict):
+                rb = json.dumps(rb, ensure_ascii=False)
+            ranked = [{
+                "member_id": assigned.get("id") or assigned.get("member_id") or "",
+                "name": assigned.get("name") or "",
+                "score": parsed.get("match_score") or parsed.get("score") or 0,
+                "why": why,
+                "custom_brief": rb,
+            }]
+
+    if not isinstance(ranked, list):
+        return []
+
+    norm = []
+    for r in ranked:
+        if not isinstance(r, dict):
+            continue
+        n = dict(r)
+        n.setdefault("member_id", n.get("id") or n.get("成员id") or "")
+        n.setdefault("name", n.get("姓名") or n.get("成员") or "")
+        n.setdefault("score", n.get("分数") or n.get("评分") or 0)
+        n.setdefault("why", n.get("理由") or n.get("原因") or "")
+        if "custom_brief" not in n:
+            n["custom_brief"] = (
+                n.get("brief") or n.get("定制说明") or n.get("说明") or ""
+            )
+        # score 可能是 0.95 之类小数，转成 0-100
+        try:
+            s = float(n["score"])
+            if 0 < s <= 1:
+                n["score"] = round(s * 100)
+            else:
+                n["score"] = round(s)
+        except Exception:
+            n["score"] = 0
+        norm.append(n)
+    return norm
 
 
 @app.route("/bridge/members")

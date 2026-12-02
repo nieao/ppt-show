@@ -1,6 +1,102 @@
 """
 提示词常量集合 — 演讲/教师/聊天模式的系统提示词 + 敏感词过滤规则
 """
+import json
+from pathlib import Path
+
+# 听众画像目录（demo profiles）
+LISTENER_PROFILE_DIR = Path(__file__).resolve().parent.parent / "data" / "listener_profiles"
+
+
+def load_listener_profile(listener_id: str) -> dict | None:
+    """加载听众画像 JSON。文件不存在或非法时返回 None（静默降级到无 lens）。"""
+    if not listener_id:
+        return None
+    safe_id = "".join(c for c in listener_id if c.isalnum() or c in "-_")
+    if not safe_id:
+        return None
+    fp = LISTENER_PROFILE_DIR / f"{safe_id}.json"
+    if not fp.exists():
+        return None
+    try:
+        return json.loads(fp.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+_TONE_TASK_ZH = {
+    "easy": "提炼一句最有力的金句或标语",
+    "meme": "举一个生动具体的例子或类比",
+    "pro": "用通俗的语言解释核心逻辑",
+    "roast": "把内容浓缩为简短总结",
+}
+
+
+def audience_lens(profile: dict | None, tone: str = "pro") -> str | None:
+    """
+    把听众画像翻译成 **完整的 system prompt**（替换式，不与 TONE_PROMPTS 拼接）。
+    返回 None = 不启用 lens，调用方应走原 TONE_PROMPTS（向后兼容）。
+
+    设计原因：与 TONE_PROMPTS 拼接时，LLM 会被原英文 prompt 的 "20-30 chars"
+    硬约束钳住，amplify/compress 字段失效。本函数取代整个 system prompt。
+    """
+    if not profile:
+        return None
+    name = profile.get("display_name", "听众")
+    one_liner = profile.get("one_liner", "")
+    amplify = profile.get("amplify", "")
+    compress = profile.get("compress", "")
+    pref = profile.get("communication_pref", {}) or {}
+    loves = "、".join(pref.get("loves", [])[:4])
+    hates = "、".join(pref.get("hates", [])[:3])
+    interests = "、".join((profile.get("interests") or [])[:5])
+
+    task = _TONE_TASK_ZH.get(tone, _TONE_TASK_ZH["pro"])
+
+    parts = [
+        # 任务和约束放最前，避免被 few-shot 示范带偏
+        "你是演讲实时辅助 AI，每次只输出一段 80-130 字的纯中文段落，作为演讲补充材料显示。",
+        "严格禁止：HTML、CSS、JavaScript、代码块、emoji、markdown 标题/列表/表格/引用块/加粗/斜体、任何前缀（『翻译：』『卡片：』『正文：』）、任何后缀说明（『翻译说明』『下一步建议』）。",
+        "只输出一段普通的中文段落，写完即停。",
+        "",
+        f"本次任务：{task}，但要专门为『{name}』这位听众优化选材。",
+        "",
+        f"【听众画像】{name}——{one_liner}",
+    ]
+    if interests:
+        parts.append(f"【听众关心】{interests}")
+    if amplify:
+        parts.append(f"【放大旋钮】把原文当作一句『抛砖引玉』，用『{amplify}』为坐标系展开。原文没提的具体细节，你被授权从听众领域的真实知识里调用并写出来——不要怕『超出原文』。")
+        parts.append(f"【硬性要求】输出中必须包含至少 2 个以下元素，否则视为失败重写：① 具体数字（百分比/年份/金额/规模）；② 真实案例或公司/产品名（例如『像 Git』『Coinbase 年收 30 亿』『FTX 已证伪』）；③ 与听众世界的精确对照（『传统数据库 vs 区块链』『银行 vs 链上结算』）。")
+    if compress:
+        parts.append(f"【过滤旋钮】不要出现：{compress}")
+    if loves:
+        parts.append(f"【偏好表达】{loves}")
+    if hates:
+        parts.append(f"【反感表达】{hates}")
+
+    # Few-shot 示范：用一段同长度的纯文本，让 LLM 看力度也看格式
+    example = profile.get("example_translation") or {}
+    if example.get("original") and example.get("translated"):
+        parts += [
+            "",
+            "【格式与力度示范】（输出长度、风格请对齐这一段）",
+            f"  原文示范：{example['original']}",
+            f"  翻译示范：{example['translated']}",
+        ]
+
+    parts += [
+        "",
+        "自检铁律：",
+        "1. 是否在 80-130 字之间？少了重写补足，多了删到 130 字内。",
+        "2. 是否含 markdown 符号（# > * - | `）、HTML 标签、emoji？有就重写为纯文本。",
+        "3. 是否含前缀/后缀说明（『翻译：』『以下是…』『翻译说明』）？有就删除。",
+        "4. 这位听众读完会觉得『这是为我写的』吗？不会就重写。",
+        "",
+        "直接输出一段 80-130 字纯中文段落，写完即停。",
+    ]
+    return "\n".join(parts)
+
 
 # ===== 演讲模式提示词 =====
 _SYS_BASE = "Output ONLY plain Chinese text, 20-30 chars. NEVER use emoji, symbols, markdown, or any non-Chinese-character except commas and periods."

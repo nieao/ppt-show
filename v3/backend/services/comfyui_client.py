@@ -15,11 +15,15 @@ def build_flux2_workflow(prompt_text, seed=None):
         seed = random.randint(1, 2**48)
 
     full_prompt = (
-        f"white chalk line drawing on pure black background, only white lines on black, "
-        f"hand-drawn sketch style, white pencil strokes on blackboard, {prompt_text}, "
+        f"hand-drawn white chalk illustration on pure black background, "
+        f"figurative narrative scene with a clear human subject, "
+        f"loose sketchy white pencil strokes on blackboard, "
+        f"{prompt_text}, "
+        f"expressive character with recognizable pose and emotion, full figure or portrait, "
+        f"detailed linework that tells a story, scene composition with foreground subject, "
         f"monochrome white on black only, no color, no gray, no gradient, "
-        f"bold expressive linework, minimal simple composition, high contrast black and white only, "
-        f"absolutely no text no words no letters no characters no numbers no symbols no writing no typography"
+        f"NOT abstract, NOT geometric shapes, NOT circles or squares, NOT minimal symbols, NOT logo style, "
+        f"absolutely no text no words no letters no characters no numbers no typography"
     )
 
     return {

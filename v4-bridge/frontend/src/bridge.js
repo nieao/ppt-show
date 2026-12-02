@@ -4,6 +4,7 @@
  *  阶段 2: 选定方向 → /bridge/refine → 5-8 张详细任务卡
  *  阶段 3 (可选): 任务卡 → /bridge/match → 员工定制版
  */
+import { ttsBtnHTML, delegateTTS, speak, stopAll, ttsAuto } from './voice.js';
 
 function escapeHTML(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
@@ -30,6 +31,7 @@ async function expandTask() {
   if (!text) { input?.focus(); return; }
   if (text.length < 3) { alert('稍微多说几个字'); return; }
 
+  stopAll();
   _state.bossText = text;
   const briefArea = document.getElementById('briefArea');
   const cardsArea = document.getElementById('cardsArea');
@@ -88,10 +90,28 @@ function renderStage1() {
 
   const cntEl = document.querySelector('.title-row .meta b');
   if (cntEl) cntEl.textContent = String(dirs.length) + ' 方向';
+
+  // 自动朗读：把 brief + 第一个方向念一下
+  if (ttsAuto()) {
+    const first = dirs[0] || {};
+    const msg = [
+      _state.brief || '已生成方向',
+      `共 ${dirs.length} 个方向`,
+      first.title ? '第一个：' + first.title : '',
+      first.one_liner || '',
+    ].filter(Boolean).join('。');
+    speak(msg);
+  }
 }
 
 function renderDirectionCard(d, i) {
   const num = d.id || ('D' + (i + 1));
+  const ttsText = [
+    d.title,
+    d.one_liner,
+    d.fits_when ? '适合' + d.fits_when : '',
+    d.tradeoff ? '不适合' + d.tradeoff : '',
+  ].filter(Boolean).join('。');
   return `
     <div class="card-item dir-item" data-idx="${i}">
       <div class="meta">
@@ -100,7 +120,10 @@ function renderDirectionCard(d, i) {
         ${d.est_total_hour != null ? `<span>${d.est_total_hour} 小时</span>` : ''}
         ${d.format ? `<span>${escapeHTML(String(d.format).slice(0, 30))}</span>` : ''}
       </div>
-      <div class="ttl">${escapeHTML(d.title || '')}</div>
+      <div class="ttl">
+        <span>${escapeHTML(d.title || '')}</span>
+        ${ttsBtnHTML(ttsText, '朗读这个方向')}
+      </div>
       ${d.one_liner ? `<div class="hint" style="font-size:0.92rem;color:var(--text);font-weight:500">${escapeHTML(d.one_liner)}</div>` : ''}
       ${d.fits_when ? `<div class="hint">✓ 适合：${escapeHTML(d.fits_when)}</div>` : ''}
       ${d.tradeoff ? `<div class="gotcha">不适合：${escapeHTML(d.tradeoff)}</div>` : ''}
@@ -155,6 +178,9 @@ async function pickDirection(idx) {
     bindMatchButtons();
     const cntEl = document.querySelector('.title-row .meta b');
     if (cntEl) cntEl.textContent = String(cards.length) + ' 卡';
+    if (ttsAuto()) {
+      speak(`已展开 ${cards.length} 张任务卡。第一张：${cards[0]?.title || ''}`);
+    }
   } catch (e) {
     cardsArea.innerHTML = `<div class="empty">异常: ${escapeHTML(e.message)}</div>`;
   }
@@ -165,6 +191,12 @@ function renderCard(c, i) {
   const must = (c.must || []).map(m =>
     `<label><input type="checkbox"> ${escapeHTML(m)}</label>`
   ).join('');
+  const ttsText = [
+    c.title,
+    (c.must || []).length ? '要点：' + (c.must || []).join('；') : '',
+    c.hint ? '提示：' + c.hint : '',
+    c.gotcha ? '注意：' + c.gotcha : '',
+  ].filter(Boolean).join('。');
   return `
     <div class="card-item" data-idx="${i}">
       <div class="meta">
@@ -172,7 +204,10 @@ function renderCard(c, i) {
         <span>${escapeHTML(c.owner_hint || '综合')}</span>
         <span>${c.eta_hour != null ? c.eta_hour + ' 小时' : '?'}</span>
       </div>
-      <div class="ttl">${escapeHTML(c.title || '')}</div>
+      <div class="ttl">
+        <span>${escapeHTML(c.title || '')}</span>
+        ${ttsBtnHTML(ttsText, '朗读这张卡')}
+      </div>
       ${must ? `<div class="must">${must}</div>` : ''}
       ${c.hint ? `<div class="hint">${escapeHTML(c.hint)}</div>` : ''}
       ${c.gotcha ? `<div class="gotcha">${escapeHTML(c.gotcha)}</div>` : ''}
@@ -215,13 +250,23 @@ async function matchCard(idx) {
       result.innerHTML = '<div class="empty">没有合适的成员</div>';
       return;
     }
-    result.innerHTML = ranked.map(r => `
+    result.innerHTML = ranked.map(r => {
+      const sayText = [
+        '推荐给' + (r.name || '?'),
+        r.why ? '理由：' + r.why : '',
+        r.custom_brief ? '给 ta 的话：' + r.custom_brief : '',
+      ].filter(Boolean).join('。');
+      return `
       <div class="ranked-item">
-        <div class="name">${escapeHTML(r.name || '?')}<span class="score">${r.score != null ? r.score + '/100' : ''}</span></div>
+        <div class="name">
+          <span>${escapeHTML(r.name || '?')}<span class="score">${r.score != null ? r.score + '/100' : ''}</span></span>
+          ${ttsBtnHTML(sayText, '朗读推荐')}
+        </div>
         <div class="why"><b>选 ta：</b>${escapeHTML(r.why || '')}</div>
         <div class="custom">${escapeHTML(r.custom_brief || '')}</div>
       </div>
-    `).join('');
+    `;
+    }).join('');
   } catch (e) {
     result.innerHTML = `<div class="empty">异常: ${escapeHTML(e.message)}</div>`;
   } finally {
@@ -242,4 +287,8 @@ export function initBridge() {
       }
     });
   }
+
+  // 用一次委托接管所有 🔊 按钮（动态渲染的卡片也覆盖）
+  delegateTTS(document.getElementById('cardsArea'));
+  delegateTTS(document.getElementById('briefArea'));
 }

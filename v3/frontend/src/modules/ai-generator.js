@@ -31,6 +31,7 @@ export async function pregenStandby() {
         title,
         transcript: `请围绕"${title}"这个主题，基于知识库内容生成演讲补充要点`,
         knowledge,
+        listener_id: getState('listenerId') || '',
       }),
     });
     const reader = res.body.getReader();
@@ -156,6 +157,8 @@ export async function genAI(transcript, contextText) {
       body: JSON.stringify({
         title, transcript, knowledge, tone, provider: llmProvider, level,
         system_mode: systemMode,
+        listener_id: getState('listenerId') || '',
+        focus_tag: getState('focusTag') || '',
       }),
     });
     if (!res.ok) {
@@ -296,5 +299,20 @@ export function init() {
   // 监听 playback 驱动的 AI 生成（每段批次触发）
   on('ai:generate', ({ transcript, contextText }) => {
     genAI(transcript, contextText);
+  });
+
+  // 监听拓扑图节点点击 → 用最近转写 + 焦点 tag 重新生成一次
+  on('topology:nodeClicked', ({ nodeId, label }) => {
+    // 从最近转写堆栈拿一条作为 transcript；没有则用 label 本身当种子
+    const titleContents = getState('titleContents') || {};
+    const outlineItems = getState('outlineItems') || [];
+    const outlineIndex = getState('outlineIndex') || 0;
+    const title = outlineItems[outlineIndex] || '';
+    const titleTranscripts = getState('titleTranscripts') || {};
+    const segs = titleTranscripts[title] || [];
+    const recent = segs.length ? segs[segs.length - 1] : '';
+    const seed = recent || `请围绕『${label}』这个方向展开`;
+    console.log(`[ai-generator] 焦点 tag = ${label}，触发延伸生成`);
+    genAI(seed, '');
   });
 }

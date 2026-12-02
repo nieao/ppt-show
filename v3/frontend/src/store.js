@@ -36,6 +36,9 @@ const state = {
   currentMode: 'quote',      // quote | example | explain | summary（AI 模式切换点）
   currentLevel: 4,           // 难度级别 1-7，默认4（初中）
   rightExpanded: false,      // 右栏是否展开
+  listenerId: localStorage.getItem('listenerId') || '',  // 听众透镜 id（空 = 不启用 lens，默认行为）
+  topoFocusedNode: '',       // 当前焦点节点 id（用户点击）
+  focusTag: '',              // 焦点节点 label（送 LLM 当延伸方向）
 
   // --- 录音 / ASR ---
   asrEnabled: false,

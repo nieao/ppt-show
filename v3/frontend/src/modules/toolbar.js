@@ -111,9 +111,9 @@ export function setSystemMode(mode) {
   const levelSlider = document.getElementById('levelSlider');
   if (levelSlider) levelSlider.classList.toggle('visible', mode === 'teacher');
 
-  // 显示/隐藏拓扑图
+  // 显示/隐藏拓扑图（教师模式 + 对话模式）
   const topoArea = document.getElementById('topoArea');
-  if (topoArea) topoArea.classList.toggle('visible', mode === 'teacher');
+  if (topoArea) topoArea.classList.toggle('visible', mode === 'teacher' || mode === 'chat');
 
   // 显示/隐藏书籍导入区块（仅教师模式）
   const bookSection = document.getElementById('bookImportSection');

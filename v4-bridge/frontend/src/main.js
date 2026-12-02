@@ -4,6 +4,7 @@
  *  - 初始化 bridge.js
  */
 import { initBridge } from './bridge.js';
+import { initVoice, asrAvailable, ttsAvailable } from './voice.js';
 
 // === 主题切换 ===
 const root = document.documentElement;
@@ -21,6 +22,10 @@ themeBtns.forEach(b => {
     console.log('[theme]', t);
   });
 });
+
+// === 初始化语音（ASR + TTS）===
+initVoice();
+console.log('[voice] ASR=', asrAvailable() ? 'ok' : '不支持', '· TTS=', ttsAvailable() ? 'ok' : '不支持');
 
 // === 初始化交互 ===
 initBridge();
